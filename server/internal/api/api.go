@@ -1,0 +1,185 @@
+// Package api serves the HTTP API. It logs no request: no IP address, no
+// path, no user agent ever reaches a log or the database.
+package api
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/ornixlabs-collab/amal-jamaat/server/internal/auth"
+)
+
+const maxBodyBytes = 16 << 10
+
+// envelope is the shape of every response.
+type envelope struct {
+	Data  any       `json:"data"`
+	Error *apiError `json:"error"`
+}
+
+type apiError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+type ctxKey struct{}
+
+// NewRouter wires the API routes.
+func NewRouter(svc *auth.Service) http.Handler {
+	h := &handlers{auth: svc}
+	r := chi.NewRouter()
+	r.Use(securityHeaders, limitBody)
+	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "not_found", "no such route")
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+	})
+
+	r.Route("/v1", func(r chi.Router) {
+		r.Post("/auth/challenge", h.challenge)
+		r.Post("/auth/sign-in", h.signIn)
+		r.Group(func(r chi.Router) {
+			r.Use(h.requireAccount)
+			r.Get("/me", h.me)
+			r.Delete("/account", h.deleteAccount)
+		})
+	})
+	return r
+}
+
+type handlers struct {
+	auth *auth.Service
+}
+
+func (h *handlers) challenge(w http.ResponseWriter, _ *http.Request) {
+	ch, err := h.auth.NewChallenge()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not make a challenge")
+		return
+	}
+	writeData(w, map[string]any{
+		"id":         ch.ID,
+		"nonce":      base64.StdEncoding.EncodeToString(ch.Nonce),
+		"expires_in": int(auth.ChallengeTTL / time.Second),
+	})
+}
+
+type signInRequest struct {
+	PublicKey   string `json:"public_key"`
+	ChallengeID string `json:"challenge_id"`
+	Signature   string `json:"signature"`
+}
+
+func (h *handlers) signIn(w http.ResponseWriter, r *http.Request) {
+	var req signInRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "body must be JSON")
+		return
+	}
+	pub, errPub := base64.StdEncoding.DecodeString(req.PublicKey)
+	sig, errSig := base64.StdEncoding.DecodeString(req.Signature)
+	if errPub != nil || errSig != nil || req.ChallengeID == "" {
+		writeError(w, http.StatusBadRequest, "bad_request", "public_key, challenge_id and signature are required, keys in base64")
+		return
+	}
+	if len(pub) != ed25519.PublicKeySize {
+		writeError(w, http.StatusBadRequest, "bad_key", "public key must be 32 bytes")
+		return
+	}
+
+	sess, err := h.auth.SignIn(pub, req.ChallengeID, sig)
+	switch {
+	case errors.Is(err, auth.ErrUnknownChallenge):
+		writeError(w, http.StatusUnauthorized, "bad_challenge", "challenge unknown, used or expired")
+	case errors.Is(err, auth.ErrBadSignature):
+		writeError(w, http.StatusUnauthorized, "bad_signature", "signature does not match")
+	case errors.Is(err, auth.ErrBadKey):
+		writeError(w, http.StatusBadRequest, "bad_key", "public key is malformed")
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "internal", "could not sign in")
+	default:
+		writeData(w, map[string]any{
+			"account_id": sess.AccountID,
+			"token":      sess.Token,
+			"expires_at": sess.ExpiresAt.UTC().Format(time.RFC3339),
+		})
+	}
+}
+
+func (h *handlers) requireAccount(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok || token == "" {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "sign in first")
+			return
+		}
+		accountID, err := h.auth.Authenticate(token)
+		if errors.Is(err, auth.ErrBadToken) {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "token unknown or expired")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "internal", "could not check the token")
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, accountID)))
+	})
+}
+
+func accountFrom(r *http.Request) string {
+	id, _ := r.Context().Value(ctxKey{}).(string)
+	return id
+}
+
+func (h *handlers) me(w http.ResponseWriter, r *http.Request) {
+	writeData(w, map[string]any{"account_id": accountFrom(r)})
+}
+
+func (h *handlers) deleteAccount(w http.ResponseWriter, r *http.Request) {
+	if err := h.auth.DeleteAccount(accountFrom(r)); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal", "could not delete the account")
+		return
+	}
+	writeData(w, map[string]any{"deleted": true})
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeData(w http.ResponseWriter, data any) {
+	writeJSON(w, http.StatusOK, envelope{Data: data})
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, envelope{Error: &apiError{Code: code, Message: message}})
+}
+
+func writeJSON(w http.ResponseWriter, status int, body envelope) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
