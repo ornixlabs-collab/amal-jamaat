@@ -11,6 +11,7 @@ import (
 
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/auth"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/groups"
+	"github.com/ornixlabs-collab/amal-jamaat/server/internal/reports"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/store"
 )
 
@@ -40,7 +41,7 @@ func newPGServer(t *testing.T) *pgServer {
 	ts := &testServer{t: t, now: time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return ts.now }
 	g := groups.NewService(pool, clock)
-	ts.handler = NewRouter(auth.NewService(store.NewPostgres(pool), clock), g)
+	ts.handler = NewRouter(auth.NewService(store.NewPostgres(pool), clock), g, reports.NewService(pool, g, clock))
 	return &pgServer{testServer: ts, groups: g}
 }
 

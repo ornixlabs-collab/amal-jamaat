@@ -28,6 +28,7 @@ import (
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/api"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/auth"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/groups"
+	"github.com/ornixlabs-collab/amal-jamaat/server/internal/reports"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/store"
 )
 
@@ -82,7 +83,7 @@ func build(ctx context.Context) (http.Handler, func(), error) {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
 		fmt.Fprintln(os.Stderr, "api: DATABASE_URL not set, using a memory store (development only, sign-in routes only)")
-		return api.NewRouter(auth.NewService(auth.NewMemoryStore(), time.Now), nil), func() {}, nil
+		return api.NewRouter(auth.NewService(auth.NewMemoryStore(), time.Now), nil, nil), func() {}, nil
 	}
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
@@ -98,7 +99,7 @@ func build(ctx context.Context) (http.Handler, func(), error) {
 		pool.Close()
 		return nil, nil, err
 	}
-	return api.NewRouter(auth.NewService(pg, time.Now), g), pool.Close, nil
+	return api.NewRouter(auth.NewService(pg, time.Now), g, reports.NewService(pool, g, time.Now)), pool.Close, nil
 }
 
 // bootstrapOwner makes the account of OWNER_PUBLIC_KEY the first Owner,

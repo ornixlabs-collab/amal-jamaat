@@ -168,3 +168,9 @@ func (s *Service) CanViewReport(ctx context.Context, viewerID, targetID string) 
 func (s *Service) inTx(ctx context.Context, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, s.pool, fn)
 }
+
+// CanManage returns nil if actor may manage the group (platform staff, or
+// an admin at or above it), ErrNotFound or ErrForbidden otherwise.
+func (s *Service) CanManage(ctx context.Context, actorID, groupID string) error {
+	return s.canManage(ctx, actorID, groupID)
+}

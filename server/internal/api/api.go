@@ -16,6 +16,7 @@ import (
 
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/auth"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/groups"
+	"github.com/ornixlabs-collab/amal-jamaat/server/internal/reports"
 )
 
 const maxBodyBytes = 16 << 10
@@ -33,10 +34,10 @@ type apiError struct {
 
 type ctxKey struct{}
 
-// NewRouter wires the API routes. With a nil groups service only the
-// sign-in routes are served.
-func NewRouter(svc *auth.Service, g *groups.Service) http.Handler {
-	h := &handlers{auth: svc, groups: g}
+// NewRouter wires the API routes. With nil groups and reports services
+// only the sign-in routes are served.
+func NewRouter(svc *auth.Service, g *groups.Service, rep *reports.Service) http.Handler {
+	h := &handlers{auth: svc, groups: g, reports: rep}
 	r := chi.NewRouter()
 	r.Use(securityHeaders, limitBody)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
@@ -56,14 +57,18 @@ func NewRouter(svc *auth.Service, g *groups.Service) http.Handler {
 			if g != nil {
 				h.groupRoutes(r)
 			}
+			if rep != nil {
+				h.reportRoutes(r)
+			}
 		})
 	})
 	return r
 }
 
 type handlers struct {
-	auth   *auth.Service
-	groups *groups.Service
+	auth    *auth.Service
+	groups  *groups.Service
+	reports *reports.Service
 }
 
 func (h *handlers) challenge(w http.ResponseWriter, _ *http.Request) {
