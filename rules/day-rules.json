@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "about": "Shared rules for a day's score and an amal's streak. The phone app (PHP), the server (Go) and the Flutter app (Dart) must all pass every case. Dates are Y-m-d in the member's own time zone. Weekdays: 0 = Sunday ... 6 = Saturday.",
+  "rules": {
+    "due": "daily and weekly amal are due every day; a 'days' amal only on its listed weekdays.",
+    "done": "a check amal is done when its log says done; a counter amal when its count reaches the target.",
+    "weekly": "a weekly amal done on any day of the journal week counts as done on every day of that week. The week starts on week_starts_on.",
+    "day_score": "done = due amal that are done; total = due amal.",
+    "streak": "counts only the days an amal is due. Today never breaks a streak while it is open. A weekly amal has no streak (0, 0). best is the longest run ever."
+  },
+  "day_score": [
+    {
+      "name": "nothing due gives zero of zero",
+      "date": "2026-12-26",
+      "week_starts_on": 6,
+      "items": [{ "id": "fast", "schedule": "days", "days": [1, 4] }],
+      "logs": [],
+      "expect": { "done": 0, "total": 0 }
+    },
+    {
+      "name": "daily amal: done over due",
+      "date": "2026-12-25",
+      "week_starts_on": 6,
+      "items": [
+        { "id": "fajr", "schedule": "daily" },
+        { "id": "dhuhr", "schedule": "daily" },
+        { "id": "quran", "schedule": "daily" }
+      ],
+      "logs": [
+        { "item": "fajr", "date": "2026-12-25", "done": true },
+        { "item": "dhuhr", "date": "2026-12-25", "done": false }
+      ],
+      "expect": { "done": 1, "total": 3 }
+    },
+    {
+      "name": "a log from another day does not count",
+      "date": "2026-12-25",
+      "week_starts_on": 6,
+      "items": [{ "id": "fajr", "schedule": "daily" }],
+      "logs": [{ "item": "fajr", "date": "2026-12-24", "done": true }],
+      "expect": { "done": 0, "total": 1 }
+    },
+    {
+      "name": "a 'days' amal counts only on its weekdays (Thursday)",
+      "date": "2026-12-24",
+      "week_starts_on": 6,
+      "items": [
+        { "id": "fajr", "schedule": "daily" },
+        { "id": "fast", "schedule": "days", "days": [1, 4] }
+      ],
+      "logs": [{ "item": "fast", "date": "2026-12-24", "done": true }],
+      "expect": { "done": 1, "total": 2 }
+    },
+    {
+      "name": "counter below target is not done, at target it is",
+      "date": "2026-12-25",
+      "week_starts_on": 6,
+      "items": [
+        { "id": "istighfar", "schedule": "daily", "kind": "counter", "target": 100 },
+        { "id": "salawat", "schedule": "daily", "kind": "counter", "target": 10 }
+      ],
+      "logs": [
+        { "item": "istighfar", "date": "2026-12-25", "count": 40 },
+        { "item": "salawat", "date": "2026-12-25", "count": 10 }
+      ],
+      "expect": { "done": 1, "total": 2 }
+    },
+    {
+      "name": "weekly amal done earlier in the same week counts today (week Sat-Fri)",
+      "date": "2026-12-25",
+      "week_starts_on": 6,
+      "items": [{ "id": "kahf", "schedule": "weekly" }],
+      "logs": [{ "item": "kahf", "date": "2026-12-21", "done": true }],
+      "expect": { "done": 1, "total": 1 }
+    },
+    {
+      "name": "weekly amal from last week does not count in a new week (week Sat-Fri)",
+      "date": "2026-12-26",
+      "week_starts_on": 6,
+      "items": [{ "id": "kahf", "schedule": "weekly" }],
+      "logs": [{ "item": "kahf", "date": "2026-12-25", "done": true }],
+      "expect": { "done": 0, "total": 1 }
+    },
+    {
+      "name": "the same two days share a week when it starts on Monday",
+      "date": "2026-12-26",
+      "week_starts_on": 1,
+      "items": [{ "id": "kahf", "schedule": "weekly" }],
+      "logs": [{ "item": "kahf", "date": "2026-12-25", "done": true }],
+      "expect": { "done": 1, "total": 1 }
+    }
+  ],
+  "streak": [
+    {
+      "name": "days in a row ending today",
+      "today": "2026-12-25",
+      "item": { "id": "fajr", "schedule": "daily" },
+      "done_on": ["2026-12-23", "2026-12-24", "2026-12-25"],
+      "expect": { "current": 3, "best": 3 }
+    },
+    {
+      "name": "today still open does not break the streak",
+      "today": "2026-12-25",
+      "item": { "id": "fajr", "schedule": "daily" },
+      "done_on": ["2026-12-22", "2026-12-23", "2026-12-24"],
+      "expect": { "current": 3, "best": 3 }
+    },
+    {
+      "name": "a missed day breaks it, best is remembered",
+      "today": "2026-12-25",
+      "item": { "id": "fajr", "schedule": "daily" },
+      "done_on": ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-24", "2026-12-25"],
+      "expect": { "current": 2, "best": 4 }
+    },
+    {
+      "name": "a missed yesterday ends the current streak",
+      "today": "2026-12-25",
+      "item": { "id": "fajr", "schedule": "daily" },
+      "done_on": ["2026-12-21", "2026-12-22", "2026-12-23"],
+      "expect": { "current": 0, "best": 3 }
+    },
+    {
+      "name": "days the amal is not due are stepped over (Mon/Thu fast)",
+      "today": "2026-12-25",
+      "item": { "id": "fast", "schedule": "days", "days": [1, 4] },
+      "done_on": ["2026-12-17", "2026-12-21", "2026-12-24"],
+      "expect": { "current": 3, "best": 3 }
+    },
+    {
+      "name": "a counter day counts only at its target",
+      "today": "2026-12-25",
+      "item": { "id": "istighfar", "schedule": "daily", "kind": "counter", "target": 100 },
+      "counts": { "2026-12-24": 100, "2026-12-25": 40 },
+      "expect": { "current": 1, "best": 1 }
+    },
+    {
+      "name": "weekly amal have no streak",
+      "today": "2026-12-25",
+      "item": { "id": "kahf", "schedule": "weekly" },
+      "done_on": ["2026-12-24", "2026-12-25"],
+      "expect": { "current": 0, "best": 0 }
+    },
+    {
+      "name": "never done gives zero",
+      "today": "2026-12-25",
+      "item": { "id": "fajr", "schedule": "daily" },
+      "done_on": [],
+      "expect": { "current": 0, "best": 0 }
+    }
+  ]
+}

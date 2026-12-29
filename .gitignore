@@ -1,0 +1,9 @@
+# Go
+/server/bin/
+*.test
+*.out
+coverage.*
+# Local config and secrets
+.env
+*.pem
+*.key
