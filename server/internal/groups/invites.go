@@ -20,23 +20,32 @@ const (
 	maxInviteTTL = 30 * 24 * time.Hour
 )
 
+// Invite is a new invite code. Code is shown once; only its hash is stored.
+type Invite struct {
+	Code      string
+	ExpiresAt time.Time
+}
+
 // CreateInvite makes a code for a group, for a number of uses, valid for
-// ttl. Only Owners, Deputies and admins at or above the group. The code is
-// returned once; only its hash is stored.
-func (s *Service) CreateInvite(ctx context.Context, actorID, groupID string, uses int, ttl time.Duration) (string, error) {
+// ttl. Only Owners, Deputies and admins at or above the group.
+func (s *Service) CreateInvite(ctx context.Context, actorID, groupID string, uses int, ttl time.Duration) (Invite, error) {
 	if uses < 1 || uses > maxInviteUse || ttl <= 0 || ttl > maxInviteTTL {
-		return "", ErrInvalid
+		return Invite{}, ErrInvalid
 	}
 	if err := s.canManage(ctx, actorID, groupID); err != nil {
-		return "", err
+		return Invite{}, err
 	}
 	code, err := newCode()
 	if err != nil {
-		return "", err
+		return Invite{}, err
 	}
+	inv := Invite{Code: code, ExpiresAt: s.now().Add(ttl).UTC()}
 	_, err = s.pool.Exec(ctx, `INSERT INTO invites (code_hash, group_id, created_by, uses_left, expires_at) VALUES ($1, $2, $3, $4, $5)`,
-		hashCode(code), groupID, actorID, uses, s.now().Add(ttl))
-	return code, err
+		hashCode(code), groupID, actorID, uses, inv.ExpiresAt)
+	if err != nil {
+		return Invite{}, err
+	}
+	return inv, nil
 }
 
 // RedeemInvite joins the account to the invite's group as a member.

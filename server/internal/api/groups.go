@@ -1,0 +1,208 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/ornixlabs-collab/amal-jamaat/server/internal/groups"
+)
+
+const (
+	defaultLogLimit = 50
+	maxLogLimit     = 200
+)
+
+func (h *handlers) groupRoutes(r chi.Router) {
+	r.Get("/me/groups", h.myGroups)
+	r.Post("/groups", h.createGroup)
+	r.Post("/groups/{id}/move", h.moveGroup)
+	r.Post("/groups/{id}/freeze", h.freezeGroup)
+	r.Delete("/groups/{id}", h.disbandGroup)
+	r.Put("/groups/{id}/members/{account}", h.putMember)
+	r.Post("/groups/{id}/invites", h.createInvite)
+	r.Post("/invites/redeem", h.redeemInvite)
+	r.Put("/platform-roles/{account}/{role}", h.grantRole)
+	r.Delete("/platform-roles/{account}/{role}", h.revokeRole)
+	r.Get("/role-log", h.roleLog)
+}
+
+// writeGroupError maps a groups error to a status and a stable code.
+func writeGroupError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, groups.ErrForbidden):
+		writeError(w, http.StatusForbidden, "forbidden", "not allowed")
+	case errors.Is(err, groups.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "no such group")
+	case errors.Is(err, groups.ErrInvalid):
+		writeError(w, http.StatusBadRequest, "invalid", "a value is missing or too long")
+	case errors.Is(err, groups.ErrLastOwner):
+		writeError(w, http.StatusConflict, "last_owner", "the platform must keep at least one owner")
+	case errors.Is(err, groups.ErrCycle):
+		writeError(w, http.StatusConflict, "cycle", "a group cannot move under itself")
+	case errors.Is(err, groups.ErrFrozen):
+		writeError(w, http.StatusConflict, "frozen", "the group is frozen")
+	case errors.Is(err, groups.ErrInviteInvalid):
+		writeError(w, http.StatusNotFound, "invite_invalid", "invite unknown, used up or expired")
+	default:
+		writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+	}
+}
+
+// decode reads a JSON object body into dst and answers 400 on failure.
+func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
+	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "body must be a JSON object")
+		return false
+	}
+	return true
+}
+
+func done(w http.ResponseWriter, err error) {
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	writeData(w, map[string]any{"ok": true})
+}
+
+func (h *handlers) myGroups(w http.ResponseWriter, r *http.Request) {
+	list, err := h.groups.MyGroups(r.Context(), accountFrom(r))
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(list))
+	for _, g := range list {
+		out = append(out, map[string]any{
+			"id": g.ID, "name": g.Name, "parent_id": g.ParentID, "frozen": g.Frozen,
+			"role": string(g.Role), "display_name": g.DisplayName,
+		})
+	}
+	writeData(w, map[string]any{"groups": out})
+}
+
+func (h *handlers) createGroup(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name     string `json:"name"`
+		ParentID string `json:"parent_id"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	g, err := h.groups.CreateGroup(r.Context(), accountFrom(r), req.Name, req.ParentID)
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	writeData(w, map[string]any{"id": g.ID, "name": g.Name, "parent_id": g.ParentID})
+}
+
+func (h *handlers) moveGroup(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ParentID string `json:"parent_id"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	done(w, h.groups.MoveGroup(r.Context(), accountFrom(r), chi.URLParam(r, "id"), req.ParentID))
+}
+
+func (h *handlers) freezeGroup(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Frozen bool `json:"frozen"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	done(w, h.groups.SetFrozen(r.Context(), accountFrom(r), chi.URLParam(r, "id"), req.Frozen))
+}
+
+func (h *handlers) disbandGroup(w http.ResponseWriter, r *http.Request) {
+	done(w, h.groups.DisbandGroup(r.Context(), accountFrom(r), chi.URLParam(r, "id")))
+}
+
+func (h *handlers) putMember(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		DisplayName string `json:"display_name"`
+		Role        string `json:"role"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	done(w, h.groups.AddMember(r.Context(), accountFrom(r), chi.URLParam(r, "id"),
+		chi.URLParam(r, "account"), req.DisplayName, groups.GroupRole(req.Role)))
+}
+
+func (h *handlers) createInvite(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Uses     int `json:"uses"`
+		TTLHours int `json:"ttl_hours"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	ttl := time.Duration(req.TTLHours) * time.Hour
+	inv, err := h.groups.CreateInvite(r.Context(), accountFrom(r), chi.URLParam(r, "id"), req.Uses, ttl)
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	writeData(w, map[string]any{"code": inv.Code, "expires_at": inv.ExpiresAt.Format(time.RFC3339)})
+}
+
+func (h *handlers) redeemInvite(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Code        string `json:"code"`
+		DisplayName string `json:"display_name"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	done(w, h.groups.RedeemInvite(r.Context(), accountFrom(r), req.Code, req.DisplayName))
+}
+
+func parseRole(w http.ResponseWriter, r *http.Request) (groups.PlatformRole, bool) {
+	role := groups.PlatformRole(chi.URLParam(r, "role"))
+	if role != groups.Owner && role != groups.Deputy {
+		writeGroupError(w, groups.ErrInvalid)
+		return "", false
+	}
+	return role, true
+}
+
+func (h *handlers) grantRole(w http.ResponseWriter, r *http.Request) {
+	if role, ok := parseRole(w, r); ok {
+		done(w, h.groups.GrantPlatformRole(r.Context(), accountFrom(r), chi.URLParam(r, "account"), role))
+	}
+}
+
+func (h *handlers) revokeRole(w http.ResponseWriter, r *http.Request) {
+	if role, ok := parseRole(w, r); ok {
+		done(w, h.groups.RevokePlatformRole(r.Context(), accountFrom(r), chi.URLParam(r, "account"), role))
+	}
+}
+
+func (h *handlers) roleLog(w http.ResponseWriter, r *http.Request) {
+	limit := defaultLogLimit
+	if n, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && n > 0 {
+		limit = min(n, maxLogLimit)
+	}
+	entries, err := h.groups.RoleLog(r.Context(), accountFrom(r), limit)
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, map[string]any{
+			"actor_id": e.ActorID, "target_id": e.TargetID, "action": e.Action,
+			"detail": e.Detail, "at": e.At.UTC().Format(time.RFC3339),
+		})
+	}
+	writeData(w, map[string]any{"entries": out})
+}

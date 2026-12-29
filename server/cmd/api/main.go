@@ -1,12 +1,20 @@
 // Command api runs the Amal Jamaat HTTP API.
 //
 // It writes no access log. Configuration comes from the environment:
-// DATABASE_URL (PostgreSQL; without it a memory store is used, for local
-// development only) and ADDR (default 127.0.0.1:8080).
+//
+//	DATABASE_URL      PostgreSQL. Without it a memory store is used and only
+//	                  sign-in routes are served (local development only).
+//	ADDR              listen address, default 127.0.0.1:8080.
+//	OWNER_PUBLIC_KEY  base64 Ed25519 public key of the first Owner. Used only
+//	                  while the platform has no Owner.
 package main
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,6 +27,7 @@ import (
 
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/api"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/auth"
+	"github.com/ornixlabs-collab/amal-jamaat/server/internal/groups"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/store"
 )
 
@@ -33,11 +42,11 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	authStore, closeStore, err := openStore(ctx)
+	handler, closeAll, err := build(ctx)
 	if err != nil {
 		return err
 	}
-	defer closeStore()
+	defer closeAll()
 
 	addr := os.Getenv("ADDR")
 	if addr == "" {
@@ -45,12 +54,11 @@ func run() error {
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           api.NewRouter(auth.NewService(authStore, time.Now)),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
-		ErrorLog:          nil,
 	}
 
 	errc := make(chan error, 1)
@@ -70,11 +78,11 @@ func run() error {
 	}
 }
 
-func openStore(ctx context.Context) (auth.Store, func(), error) {
+func build(ctx context.Context) (http.Handler, func(), error) {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
-		fmt.Fprintln(os.Stderr, "api: DATABASE_URL not set, using a memory store (development only)")
-		return auth.NewMemoryStore(), func() {}, nil
+		fmt.Fprintln(os.Stderr, "api: DATABASE_URL not set, using a memory store (development only, sign-in routes only)")
+		return api.NewRouter(auth.NewService(auth.NewMemoryStore(), time.Now), nil), func() {}, nil
 	}
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
@@ -84,5 +92,39 @@ func openStore(ctx context.Context) (auth.Store, func(), error) {
 		pool.Close()
 		return nil, nil, err
 	}
-	return store.NewPostgres(pool), pool.Close, nil
+	pg := store.NewPostgres(pool)
+	g := groups.NewService(pool, time.Now)
+	if err := bootstrapOwner(ctx, pg, g); err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	return api.NewRouter(auth.NewService(pg, time.Now), g), pool.Close, nil
+}
+
+// bootstrapOwner makes the account of OWNER_PUBLIC_KEY the first Owner,
+// creating the account if that key has not signed in yet.
+func bootstrapOwner(ctx context.Context, pg *store.Postgres, g *groups.Service) error {
+	raw := os.Getenv("OWNER_PUBLIC_KEY")
+	if raw == "" {
+		return nil
+	}
+	pub, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(pub) != ed25519.PublicKeySize {
+		return errors.New("OWNER_PUBLIC_KEY must be a base64 Ed25519 public key")
+	}
+	id, ok, err := pg.AccountForKey(pub)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		b := make([]byte, 16)
+		if _, err := rand.Read(b); err != nil {
+			return err
+		}
+		id = hex.EncodeToString(b)
+		if err := pg.CreateAccount(id, pub); err != nil {
+			return err
+		}
+	}
+	return g.BootstrapOwner(ctx, id)
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/auth"
+	"github.com/ornixlabs-collab/amal-jamaat/server/internal/groups"
 )
 
 const maxBodyBytes = 16 << 10
@@ -32,9 +33,10 @@ type apiError struct {
 
 type ctxKey struct{}
 
-// NewRouter wires the API routes.
-func NewRouter(svc *auth.Service) http.Handler {
-	h := &handlers{auth: svc}
+// NewRouter wires the API routes. With a nil groups service only the
+// sign-in routes are served.
+func NewRouter(svc *auth.Service, g *groups.Service) http.Handler {
+	h := &handlers{auth: svc, groups: g}
 	r := chi.NewRouter()
 	r.Use(securityHeaders, limitBody)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
@@ -51,13 +53,17 @@ func NewRouter(svc *auth.Service) http.Handler {
 			r.Use(h.requireAccount)
 			r.Get("/me", h.me)
 			r.Delete("/account", h.deleteAccount)
+			if g != nil {
+				h.groupRoutes(r)
+			}
 		})
 	})
 	return r
 }
 
 type handlers struct {
-	auth *auth.Service
+	auth   *auth.Service
+	groups *groups.Service
 }
 
 func (h *handlers) challenge(w http.ResponseWriter, _ *http.Request) {

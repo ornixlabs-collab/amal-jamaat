@@ -127,3 +127,28 @@ func (s *Service) AddMember(ctx context.Context, actorID, groupID, accountID, di
 		accountID, groupID, string(role), name)
 	return err
 }
+
+// MyGroup is one of an account's memberships.
+type MyGroup struct {
+	Group
+	Role        GroupRole
+	DisplayName string
+}
+
+// MyGroups lists the groups an account belongs to, by name.
+func (s *Service) MyGroups(ctx context.Context, accountID string) ([]MyGroup, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT g.id, g.name, coalesce(g.parent_id, ''), g.frozen, m.role, m.display_name
+		FROM memberships m JOIN groups g ON g.id = m.group_id
+		WHERE m.account_id = $1 ORDER BY g.name, g.id`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (MyGroup, error) {
+		var g MyGroup
+		var role string
+		err := r.Scan(&g.ID, &g.Name, &g.ParentID, &g.Frozen, &role, &g.DisplayName)
+		g.Role = GroupRole(role)
+		return g, err
+	})
+}

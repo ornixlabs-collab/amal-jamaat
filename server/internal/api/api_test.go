@@ -25,7 +25,7 @@ func newTestServer(t *testing.T) *testServer {
 	t.Helper()
 	ts := &testServer{t: t, now: time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)}
 	svc := auth.NewService(auth.NewMemoryStore(), func() time.Time { return ts.now })
-	ts.handler = NewRouter(svc)
+	ts.handler = NewRouter(svc, nil)
 	return ts
 }
 

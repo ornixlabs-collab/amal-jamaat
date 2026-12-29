@@ -270,7 +270,7 @@ func TestInvitesJoinMembersAndRunOut(t *testing.T) {
 	f.account("sami")
 	g := check(f.svc.CreateGroup(f.ctx, "karim", "Youth circle A", ""))(t)
 
-	code := check(f.svc.CreateInvite(f.ctx, "karim", g.ID, 2, 24*time.Hour))(t)
+	code := check(f.svc.CreateInvite(f.ctx, "karim", g.ID, 2, 24*time.Hour))(t).Code
 	noErr(t, f.svc.RedeemInvite(f.ctx, "ali", code, "Ali"))
 	noErr(t, f.svc.RedeemInvite(f.ctx, "omar", code, "Omar"))
 	wantErr(t, f.svc.RedeemInvite(f.ctx, "sami", code, "Sami"), ErrInviteInvalid)
@@ -285,7 +285,7 @@ func TestInvitesExpireAndBadCodesFail(t *testing.T) {
 	f.owner("karim")
 	f.account("ali")
 	g := check(f.svc.CreateGroup(f.ctx, "karim", "G", ""))(t)
-	code := check(f.svc.CreateInvite(f.ctx, "karim", g.ID, 5, time.Hour))(t)
+	code := check(f.svc.CreateInvite(f.ctx, "karim", g.ID, 5, time.Hour))(t).Code
 
 	f.now = f.now.Add(2 * time.Hour)
 
@@ -310,7 +310,7 @@ func TestFrozenGroupsTakeNoNewMembers(t *testing.T) {
 	f.owner("karim")
 	f.account("ali")
 	g := check(f.svc.CreateGroup(f.ctx, "karim", "G", ""))(t)
-	code := check(f.svc.CreateInvite(f.ctx, "karim", g.ID, 5, time.Hour))(t)
+	code := check(f.svc.CreateInvite(f.ctx, "karim", g.ID, 5, time.Hour))(t).Code
 
 	noErr(t, f.svc.SetFrozen(f.ctx, "karim", g.ID, true))
 
@@ -337,9 +337,51 @@ func TestDisplayNamesAreValidated(t *testing.T) {
 	f.owner("karim")
 	f.account("ali")
 	g := check(f.svc.CreateGroup(f.ctx, "karim", "G", ""))(t)
-	code := check(f.svc.CreateInvite(f.ctx, "karim", g.ID, 5, time.Hour))(t)
+	code := check(f.svc.CreateInvite(f.ctx, "karim", g.ID, 5, time.Hour))(t).Code
 
 	wantErr(t, f.svc.RedeemInvite(f.ctx, "ali", code, "   "), ErrInvalid)
 	_, err := f.svc.CreateGroup(f.ctx, "karim", "", "")
 	wantErr(t, err, ErrInvalid)
+}
+
+func TestMyGroupsListsRoleAndNamePerGroup(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	f.account("bilal")
+	a := check(f.svc.CreateGroup(f.ctx, "karim", "Masjid An-Nur", ""))(t)
+	b := check(f.svc.CreateGroup(f.ctx, "karim", "Family Rahman", ""))(t)
+	noErr(t, f.svc.AddMember(f.ctx, "karim", a.ID, "bilal", "Bilal", Admin))
+	noErr(t, f.svc.AddMember(f.ctx, "karim", b.ID, "bilal", "Abu Yusuf", Member))
+	noErr(t, f.svc.SetFrozen(f.ctx, "karim", b.ID, true))
+
+	got := check(f.svc.MyGroups(f.ctx, "bilal"))(t)
+
+	if len(got) != 2 {
+		t.Fatalf("got %d groups", len(got))
+	}
+	if got[0].Name != "Family Rahman" || got[0].Role != Member || got[0].DisplayName != "Abu Yusuf" || !got[0].Frozen {
+		t.Errorf("first = %+v", got[0])
+	}
+	if got[1].Name != "Masjid An-Nur" || got[1].Role != Admin || got[1].DisplayName != "Bilal" {
+		t.Errorf("second = %+v", got[1])
+	}
+	if none := check(f.svc.MyGroups(f.ctx, "karim"))(t); len(none) != 0 {
+		t.Errorf("karim belongs to no group, got %+v", none)
+	}
+}
+
+func TestBadInviteRequestsAreRefused(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	g := check(f.svc.CreateGroup(f.ctx, "karim", "G", ""))(t)
+
+	for _, c := range []struct {
+		uses int
+		ttl  time.Duration
+	}{{0, time.Hour}, {1001, time.Hour}, {1, 0}, {1, 31 * 24 * time.Hour}} {
+		_, err := f.svc.CreateInvite(f.ctx, "karim", g.ID, c.uses, c.ttl)
+		wantErr(t, err, ErrInvalid)
+	}
+	_, err := f.svc.CreateInvite(f.ctx, "karim", "missing", 1, time.Hour)
+	wantErr(t, err, ErrNotFound)
 }
