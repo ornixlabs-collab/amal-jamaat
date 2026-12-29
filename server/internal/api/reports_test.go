@@ -57,3 +57,41 @@ func TestSyncRejectsBadRequests(t *testing.T) {
 	s.fails("PUT", "/v1/me/items/BAD_ID_0001", ali, map[string]any{"name": "D", "kind": "check", "schedule": "daily"}, http.StatusBadRequest, "invalid")
 	s.fails("PUT", "/v1/me/items/ali-item-0001", ali, map[string]any{"name": "D", "kind": "magic", "schedule": "daily"}, http.StatusBadRequest, "invalid")
 }
+
+func TestGroupReportLeaveAndChangesOverHTTP(t *testing.T) {
+	s := newPGServer(t)
+	s.now = time.Date(2026, 12, 25, 14, 0, 0, 0, time.UTC)
+	karim, yusuf, ali := s.owner(), s.user(), s.user()
+	g := s.ok("POST", "/v1/groups", karim, map[string]any{"name": "Masjid"})["id"].(string)
+	s.ok("PUT", "/v1/groups/"+g+"/members/"+yusuf.id, karim, map[string]any{"display_name": "Yusuf", "role": "admin"})
+	s.ok("PUT", "/v1/groups/"+g+"/members/"+ali.id, karim, map[string]any{"display_name": "Ali", "role": "member"})
+	fajr := s.ok("POST", "/v1/groups/"+g+"/items", yusuf, map[string]any{"name": "Fajr", "kind": "check", "schedule": "daily"})["id"].(string)
+	s.ok("POST", "/v1/sync/logs", ali, map[string]any{"logs": []map[string]any{
+		{"item_id": fajr, "day": "2026-12-25", "done": true, "changed_at": "2026-12-25T13:00:00Z"}}})
+
+	rep := s.ok("GET", "/v1/groups/"+g+"/report?from=2026-12-25&to=2026-12-25", yusuf, nil)
+	members := rep["members"].([]any)
+	if len(members) != 2 || members[0].(map[string]any)["display_name"] != "Yusuf" {
+		t.Errorf("report members = %+v", members)
+	}
+	s.fails("GET", "/v1/groups/"+g+"/report?from=2026-12-25&to=2026-12-25", ali, nil, http.StatusForbidden, "forbidden")
+	s.fails("GET", "/v1/groups/"+g+"/report?from=bad&to=2026-12-25", yusuf, nil, http.StatusBadRequest, "invalid")
+
+	ch := s.ok("GET", "/v1/sync/changes?since=2026-12-25T00:00:00Z", ali, nil)
+	if n := len(ch["items"].([]any)); n != 1 || ch["server_time"] != "2026-12-25T14:00:00Z" {
+		t.Errorf("changes = %+v", ch)
+	}
+	s.ok("GET", "/v1/sync/changes", ali, nil)
+	s.fails("GET", "/v1/sync/changes?since=yesterday", ali, nil, http.StatusBadRequest, "invalid")
+
+	left := s.ok("POST", "/v1/groups/"+g+"/leave", ali, nil)
+	if left["account_deleted"] != true {
+		t.Errorf("leave = %+v", left)
+	}
+	s.fails("GET", "/v1/me", ali, nil, http.StatusUnauthorized, "unauthorized")
+
+	removed := s.ok("DELETE", "/v1/groups/"+g+"/members/"+yusuf.id, karim, nil)
+	if removed["account_deleted"] != true {
+		t.Errorf("remove = %+v", removed)
+	}
+}

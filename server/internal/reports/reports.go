@@ -50,6 +50,7 @@ type Item struct {
 	Schedule rules.Schedule
 	Days     []int
 	Required bool
+	Deleted  bool
 }
 
 // Log is one change from a phone.

@@ -20,6 +20,8 @@ func (h *handlers) reportRoutes(r chi.Router) {
 	r.Post("/sync/logs", h.pushLogs)
 	r.Get("/reports/{account}/{day}", h.dayReport)
 	r.Get("/me/views", h.myViews)
+	r.Get("/groups/{id}/report", h.groupReport)
+	r.Get("/sync/changes", h.changes)
 }
 
 func writeReportError(w http.ResponseWriter, err error) {
@@ -153,4 +155,39 @@ func (h *handlers) myViews(w http.ResponseWriter, r *http.Request) {
 		out = append(out, map[string]any{"viewer_id": v.ViewerID, "day": v.Day, "at": v.At.UTC().Format(time.RFC3339)})
 	}
 	writeData(w, map[string]any{"views": out})
+}
+
+func (h *handlers) groupReport(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	rep, err := h.reports.GroupReport(r.Context(), accountFrom(r), chi.URLParam(r, "id"), q.Get("from"), q.Get("to"))
+	if err != nil {
+		writeReportError(w, err)
+		return
+	}
+	writeData(w, rep)
+}
+
+// changes: items changed after ?since (RFC 3339); without it, everything.
+func (h *handlers) changes(w http.ResponseWriter, r *http.Request) {
+	var since time.Time
+	if raw := r.URL.Query().Get("since"); raw != "" {
+		t, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			writeReportError(w, reports.ErrInvalid)
+			return
+		}
+		since = t
+	}
+	ch, err := h.reports.Changes(r.Context(), accountFrom(r), since)
+	if err != nil {
+		writeReportError(w, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(ch.Items))
+	for _, it := range ch.Items {
+		m := itemJSON(it)
+		m["deleted"] = it.Deleted
+		out = append(out, m)
+	}
+	writeData(w, map[string]any{"items": out, "server_time": ch.ServerTime.UTC().Format(time.RFC3339)})
 }

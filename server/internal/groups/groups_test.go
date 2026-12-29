@@ -385,3 +385,71 @@ func TestBadInviteRequestsAreRefused(t *testing.T) {
 	_, err := f.svc.CreateInvite(f.ctx, "karim", "missing", 1, time.Hour)
 	wantErr(t, err, ErrNotFound)
 }
+
+func TestLeavingTheLastGroupDeletesTheAccount(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	f.account("ali")
+	a := check(f.svc.CreateGroup(f.ctx, "karim", "A", ""))(t)
+	b := check(f.svc.CreateGroup(f.ctx, "karim", "B", ""))(t)
+	noErr(t, f.svc.AddMember(f.ctx, "karim", a.ID, "ali", "Ali", Member))
+	noErr(t, f.svc.AddMember(f.ctx, "karim", b.ID, "ali", "Ali", Member))
+
+	gone := check(f.svc.LeaveGroup(f.ctx, "ali", a.ID))(t)
+	if gone || !f.svc.IsMember(f.ctx, "ali", b.ID) {
+		t.Fatal("leaving one of two groups must keep the account")
+	}
+	gone = check(f.svc.LeaveGroup(f.ctx, "ali", b.ID))(t)
+
+	if !gone {
+		t.Error("leaving the last group must delete the account")
+	}
+	if check(f.svc.AccountExists(f.ctx, "ali"))(t) {
+		t.Error("account row still there")
+	}
+}
+
+func TestPlatformStaffKeepTheirAccountWithNoGroups(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	g := check(f.svc.CreateGroup(f.ctx, "karim", "G", ""))(t)
+	noErr(t, f.svc.AddMember(f.ctx, "karim", g.ID, "karim", "Karim", Admin))
+
+	gone := check(f.svc.LeaveGroup(f.ctx, "karim", g.ID))(t)
+
+	if gone || !check(f.svc.AccountExists(f.ctx, "karim"))(t) {
+		t.Error("an Owner leaving a group keeps the account")
+	}
+}
+
+func TestLeavingAGroupYouAreNotInIsNotFound(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	f.account("ali")
+	g := check(f.svc.CreateGroup(f.ctx, "karim", "G", ""))(t)
+
+	_, err := f.svc.LeaveGroup(f.ctx, "ali", g.ID)
+
+	wantErr(t, err, ErrNotFound)
+}
+
+func TestAdminsRemoveMembersBelowThem(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	for _, id := range []string{"yusuf", "ali", "omar"} {
+		f.account(id)
+	}
+	top := check(f.svc.CreateGroup(f.ctx, "karim", "Top", ""))(t)
+	sub := check(f.svc.CreateGroup(f.ctx, "karim", "Sub", top.ID))(t)
+	noErr(t, f.svc.AddMember(f.ctx, "karim", top.ID, "yusuf", "Yusuf", Admin))
+	noErr(t, f.svc.AddMember(f.ctx, "karim", sub.ID, "ali", "Ali", Member))
+	noErr(t, f.svc.AddMember(f.ctx, "karim", sub.ID, "omar", "Omar", Member))
+
+	_, err := f.svc.RemoveMember(f.ctx, "omar", sub.ID, "ali")
+	wantErr(t, err, ErrForbidden)
+	gone := check(f.svc.RemoveMember(f.ctx, "yusuf", sub.ID, "ali"))(t)
+
+	if !gone || f.svc.IsMember(f.ctx, "ali", sub.ID) {
+		t.Error("ali should be removed, and with no group left, deleted")
+	}
+}

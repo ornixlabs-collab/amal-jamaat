@@ -24,6 +24,8 @@ func (h *handlers) groupRoutes(r chi.Router) {
 	r.Post("/groups/{id}/freeze", h.freezeGroup)
 	r.Delete("/groups/{id}", h.disbandGroup)
 	r.Put("/groups/{id}/members/{account}", h.putMember)
+	r.Delete("/groups/{id}/members/{account}", h.removeMember)
+	r.Post("/groups/{id}/leave", h.leaveGroup)
 	r.Post("/groups/{id}/invites", h.createInvite)
 	r.Post("/invites/redeem", h.redeemInvite)
 	r.Put("/platform-roles/{account}/{role}", h.grantRole)
@@ -205,4 +207,23 @@ func (h *handlers) roleLog(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeData(w, map[string]any{"entries": out})
+}
+
+func writeLeft(w http.ResponseWriter, deleted bool, err error) {
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	writeData(w, map[string]any{"ok": true, "account_deleted": deleted})
+}
+
+// leaveGroup: leaving the last group deletes the account and its data.
+func (h *handlers) leaveGroup(w http.ResponseWriter, r *http.Request) {
+	deleted, err := h.groups.LeaveGroup(r.Context(), accountFrom(r), chi.URLParam(r, "id"))
+	writeLeft(w, deleted, err)
+}
+
+func (h *handlers) removeMember(w http.ResponseWriter, r *http.Request) {
+	deleted, err := h.groups.RemoveMember(r.Context(), accountFrom(r), chi.URLParam(r, "id"), chi.URLParam(r, "account"))
+	writeLeft(w, deleted, err)
 }

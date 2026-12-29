@@ -252,3 +252,88 @@ func TestDeletedItemsLeaveTheListAndTheScore(t *testing.T) {
 	}
 	wantErr(t, f.svc.DeleteGroupItem(f.ctx, "ali", w.masjid.ID, w.fajr), groups.ErrForbidden)
 }
+
+func TestGroupReportListsEveryoneBelowLowestFirst(t *testing.T) {
+	w := newWorld(t)
+	f := w.f
+	f.account("omar")
+	noErr(t, f.groups.AddMember(f.ctx, "karim", w.masjid.ID, "omar", "Omar", groups.Member))
+	stamp := f.now.Add(-time.Minute)
+	check(f.svc.PushLogs(f.ctx, "omar", []Log{
+		{ItemID: w.fajr, Day: "2026-12-24", Done: true, ChangedAt: stamp},
+		{ItemID: w.quran, Day: "2026-12-24", Count: 2, ChangedAt: stamp},
+		{ItemID: w.fajr, Day: "2026-12-25", Done: true, ChangedAt: stamp},
+	}))(t)
+	check(f.svc.PushLogs(f.ctx, "ali", []Log{
+		{ItemID: w.fajr, Day: "2026-12-25", Done: true, ChangedAt: stamp},
+	}))(t)
+
+	rep := check(f.svc.GroupReport(f.ctx, "yusuf", w.masjid.ID, "2026-12-24", "2026-12-25"))(t)
+
+	names := []string{}
+	for _, m := range rep.Members {
+		names = append(names, m.DisplayName)
+	}
+	// ali 1/4, yusuf 0/4 (admin, logs nothing), omar 3/4: lowest ratio first,
+	// and yusuf with nothing logged comes first of all.
+	if len(rep.Members) != 3 || rep.Members[0].DisplayName != "Yusuf" || rep.Members[1].DisplayName != "Ali" || rep.Members[2].DisplayName != "Omar" {
+		t.Fatalf("members = %v", names)
+	}
+	if rep.Members[2].Score != (rules.Score{Done: 3, Total: 4}) || rep.Members[2].DaysActive != 2 {
+		t.Errorf("omar = %+v", rep.Members[2])
+	}
+	if rep.Members[1].GroupID != w.circle.ID {
+		t.Errorf("ali is in Circle, got group %q", rep.Members[1].GroupID)
+	}
+	if len(rep.SubGroups) != 1 || rep.SubGroups[0].Name != "Circle" || rep.SubGroups[0].Members != 1 || rep.SubGroups[0].Score != (rules.Score{Done: 1, Total: 4}) {
+		t.Errorf("sub-groups = %+v", rep.SubGroups)
+	}
+	if rep.Score != (rules.Score{Done: 4, Total: 12}) {
+		t.Errorf("group total = %+v", rep.Score)
+	}
+}
+
+func TestGroupReportAccessAndRange(t *testing.T) {
+	w := newWorld(t)
+	f := w.f
+
+	_, err := f.svc.GroupReport(f.ctx, "ali", w.masjid.ID, "2026-12-25", "2026-12-25")
+	wantErr(t, err, groups.ErrForbidden)
+	_, err = f.svc.GroupReport(f.ctx, "yusuf", w.masjid.ID, "2026-12-25", "2026-12-24")
+	wantErr(t, err, ErrInvalid)
+	_, err = f.svc.GroupReport(f.ctx, "yusuf", w.masjid.ID, "2026-11-01", "2026-12-25")
+	wantErr(t, err, ErrInvalid)
+	if views := check(f.svc.ViewsOf(f.ctx, "ali", 10))(t); len(views) != 0 {
+		t.Errorf("a group summary is not a report view, got %+v", views)
+	}
+}
+
+func TestChangesReturnsItemsChangedSinceIncludingDeleted(t *testing.T) {
+	w := newWorld(t)
+	f := w.f
+	since := f.now
+	f.now = f.now.Add(time.Hour)
+	noErr(t, f.svc.DeleteGroupItem(f.ctx, "yusuf", w.masjid.ID, w.quran))
+	check(f.svc.PutGroupItem(f.ctx, "yusuf", w.masjid.ID, Item{Name: "Tahajjud", Kind: rules.Check, Schedule: rules.Daily}))(t)
+
+	ch := check(f.svc.Changes(f.ctx, "ali", since))(t)
+
+	if len(ch.Items) != 2 {
+		t.Fatalf("changes = %+v", ch.Items)
+	}
+	deleted := 0
+	for _, it := range ch.Items {
+		if it.Deleted {
+			deleted++
+			if it.ID != w.quran {
+				t.Errorf("wrong deleted item %+v", it)
+			}
+		}
+	}
+	if deleted != 1 || !ch.ServerTime.Equal(f.now) {
+		t.Errorf("deleted=%d server time=%v", deleted, ch.ServerTime)
+	}
+	if none := check(f.svc.Changes(f.ctx, "zainab", since))(t); len(none.Items) != 0 {
+		t.Errorf("zainab sees changes outside her tree: %+v", none.Items)
+	}
+}
