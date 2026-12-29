@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/auth"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/groups"
+	"github.com/ornixlabs-collab/amal-jamaat/server/internal/ratelimit"
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/reports"
 )
 
@@ -34,9 +36,30 @@ type apiError struct {
 
 type ctxKey struct{}
 
-// NewRouter wires the API routes. With nil groups and reports services
-// only the sign-in routes are served.
+// Limits are the in-memory rate limiters: one shared by the sign-in
+// routes (there is no IP to tell callers apart, by design) and one per
+// signed-in account.
+type Limits struct {
+	Auth       *ratelimit.Limiter
+	PerAccount *ratelimit.Limiter
+}
+
+const (
+	authPerMinute    = 600
+	accountPerMinute = 300
+)
+
+// NewRouter wires the API routes with the default limits. With nil groups
+// and reports services only the sign-in routes are served.
 func NewRouter(svc *auth.Service, g *groups.Service, rep *reports.Service) http.Handler {
+	return NewRouterWithLimits(svc, g, rep, Limits{
+		Auth:       ratelimit.New(authPerMinute, time.Minute, time.Now),
+		PerAccount: ratelimit.New(accountPerMinute, time.Minute, time.Now),
+	})
+}
+
+// NewRouterWithLimits is NewRouter with chosen limits.
+func NewRouterWithLimits(svc *auth.Service, g *groups.Service, rep *reports.Service, lim Limits) http.Handler {
 	h := &handlers{auth: svc, groups: g, reports: rep}
 	r := chi.NewRouter()
 	r.Use(securityHeaders, limitBody)
@@ -48,10 +71,13 @@ func NewRouter(svc *auth.Service, g *groups.Service, rep *reports.Service) http.
 	})
 
 	r.Route("/v1", func(r chi.Router) {
-		r.Post("/auth/challenge", h.challenge)
-		r.Post("/auth/sign-in", h.signIn)
 		r.Group(func(r chi.Router) {
-			r.Use(h.requireAccount)
+			r.Use(limitBy(lim.Auth, func(*http.Request) string { return "auth" }))
+			r.Post("/auth/challenge", h.challenge)
+			r.Post("/auth/sign-in", h.signIn)
+		})
+		r.Group(func(r chi.Router) {
+			r.Use(h.requireAccount, limitBy(lim.PerAccount, accountFrom))
 			r.Get("/me", h.me)
 			r.Delete("/account", h.deleteAccount)
 			if g != nil {
@@ -175,6 +201,20 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 		next.ServeHTTP(w, r)
 	})
+}
+
+// limitBy refuses a request once its key is over the limit for the window.
+func limitBy(l *ratelimit.Limiter, key func(*http.Request) string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if ok, retry := l.Allow(key(r)); !ok {
+				w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+				writeError(w, http.StatusTooManyRequests, "rate_limited", "too many requests, try again shortly")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func limitBody(next http.Handler) http.Handler {

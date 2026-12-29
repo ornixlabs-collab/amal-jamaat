@@ -57,11 +57,24 @@ func (s *Service) GroupReport(ctx context.Context, viewerID, groupID, fromStr, t
 		return GroupReport{}, err
 	}
 	rep := GroupReport{GroupID: groupID, From: fromStr, To: toStr, Members: members}
+	ids := make([]string, len(members))
+	for i, m := range members {
+		ids[i] = m.AccountID
+	}
+	items, err := s.itemsForAccounts(ctx, ids)
+	if err != nil {
+		return GroupReport{}, err
+	}
+	logs, err := s.logsForAccounts(ctx, ids, from.AddDate(0, 0, -6), to)
+	if err != nil {
+		return GroupReport{}, err
+	}
 	for i := range rep.Members {
-		if err := s.scoreMember(ctx, &rep.Members[i], from, to); err != nil {
+		m := &rep.Members[i]
+		if err := scoreMember(m, items[m.AccountID], logs[m.AccountID], from, to); err != nil {
 			return GroupReport{}, err
 		}
-		rep.Score = add(rep.Score, rep.Members[i].Score)
+		rep.Score = add(rep.Score, m.Score)
 	}
 	slices.SortStableFunc(rep.Members, func(a, b MemberScore) int {
 		return cmp.Or(cmp.Compare(ratio(a.Score), ratio(b.Score)), cmp.Compare(a.DisplayName, b.DisplayName))
@@ -109,15 +122,7 @@ func (s *Service) subtreeMembers(ctx context.Context, groupID string) ([]MemberS
 	})
 }
 
-func (s *Service) scoreMember(ctx context.Context, m *MemberScore, from, to time.Time) error {
-	items, err := s.ItemsFor(ctx, m.AccountID)
-	if err != nil {
-		return err
-	}
-	logs, err := s.rangeLogs(ctx, m.AccountID, from.AddDate(0, 0, -6), to)
-	if err != nil {
-		return err
-	}
+func scoreMember(m *MemberScore, items []Item, logs []rules.Log, from, to time.Time) error {
 	ruleItems := toRuleItems(items)
 	active := map[string]bool{}
 	for _, l := range logs {
@@ -141,18 +146,56 @@ func mustDay(s string) time.Time {
 	return d
 }
 
-func (s *Service) rangeLogs(ctx context.Context, accountID string, from, to time.Time) ([]rules.Log, error) {
+// logsForAccounts reads every listed account's logs in one query.
+func (s *Service) logsForAccounts(ctx context.Context, ids []string, from, to time.Time) (map[string][]rules.Log, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT item_id, to_char(day, 'YYYY-MM-DD'), done, count FROM daily_logs
-		WHERE account_id = $1 AND day BETWEEN $2 AND $3`, accountID, from, to)
+		SELECT account_id, item_id, to_char(day, 'YYYY-MM-DD'), done, count FROM daily_logs
+		WHERE account_id = ANY($1) AND day BETWEEN $2 AND $3`, ids, from, to)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (rules.Log, error) {
+	defer rows.Close()
+	out := map[string][]rules.Log{}
+	for rows.Next() {
+		var acct string
 		var l rules.Log
-		err := r.Scan(&l.Item, &l.Date, &l.Done, &l.Count)
-		return l, err
-	})
+		if err := rows.Scan(&acct, &l.Item, &l.Date, &l.Done, &l.Count); err != nil {
+			return nil, err
+		}
+		out[acct] = append(out[acct], l)
+	}
+	return out, rows.Err()
+}
+
+// itemsForAccounts reads every listed account's items in one query: the
+// lists of their groups and the groups above, and their own items.
+func (s *Service) itemsForAccounts(ctx context.Context, ids []string) (map[string][]Item, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT acct, id, name, kind, target, schedule, days, required FROM (
+			SELECT m.account_id AS acct, i.id, i.name, i.kind, i.target, i.schedule, i.days, i.required
+			FROM memberships m
+			JOIN group_paths p ON p.descendant_id = m.group_id
+			JOIN amal_items i ON i.group_id = p.ancestor_id
+			WHERE m.account_id = ANY($1) AND NOT i.deleted
+			UNION
+			SELECT i.account_id, i.id, i.name, i.kind, i.target, i.schedule, i.days, i.required
+			FROM amal_items i WHERE i.account_id = ANY($1) AND NOT i.deleted
+		) x ORDER BY acct, required DESC, name, id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]Item{}
+	for rows.Next() {
+		var acct, kind, schedule string
+		var it Item
+		if err := rows.Scan(&acct, &it.ID, &it.Name, &kind, &it.Target, &schedule, &it.Days, &it.Required); err != nil {
+			return nil, err
+		}
+		it.Kind, it.Schedule = rulesKind(kind), rulesSchedule(schedule)
+		out[acct] = append(out[acct], it)
+	}
+	return out, rows.Err()
 }
 
 func toRuleItems(items []Item) []rules.Item {

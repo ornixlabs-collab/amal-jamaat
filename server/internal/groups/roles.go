@@ -35,10 +35,10 @@ func (s *Service) BootstrapOwner(ctx context.Context, accountID string) error {
 
 // GrantPlatformRole: only Owners give platform roles.
 func (s *Service) GrantPlatformRole(ctx context.Context, actorID, targetID string, role PlatformRole) error {
-	if !s.HasPlatformRole(ctx, actorID, Owner) {
-		return ErrForbidden
-	}
 	return s.inTx(ctx, func(tx pgx.Tx) error {
+		if err := lockAsOwner(ctx, tx, actorID); err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO platform_roles (account_id, role, given_by) VALUES ($1, $2, $3)
 			ON CONFLICT DO NOTHING`, targetID, string(role), actorID)
@@ -52,14 +52,11 @@ func (s *Service) GrantPlatformRole(ctx context.Context, actorID, targetID strin
 // RevokePlatformRole: only Owners remove platform roles, and the last
 // Owner always stays.
 func (s *Service) RevokePlatformRole(ctx context.Context, actorID, targetID string, role PlatformRole) error {
-	if !s.HasPlatformRole(ctx, actorID, Owner) {
-		return ErrForbidden
-	}
 	return s.inTx(ctx, func(tx pgx.Tx) error {
+		if err := lockAsOwner(ctx, tx, actorID); err != nil {
+			return err
+		}
 		if role == Owner {
-			if _, err := tx.Exec(ctx, `LOCK TABLE platform_roles IN EXCLUSIVE MODE`); err != nil {
-				return err
-			}
 			var owners int
 			if err := tx.QueryRow(ctx, `SELECT count(*) FROM platform_roles WHERE role = 'owner'`).Scan(&owners); err != nil {
 				return err
@@ -92,6 +89,24 @@ func (s *Service) RoleLog(ctx context.Context, actorID string, limit int) ([]Log
 		err := r.Scan(&e.ActorID, &e.TargetID, &e.Action, &e.Detail, &e.At)
 		return e, err
 	})
+}
+
+// lockAsOwner takes the role table's lock, so role changes run one at a
+// time, then checks that actor is an Owner. The check and the change see
+// the same roles: an Owner demoted a moment earlier cannot still act.
+func lockAsOwner(ctx context.Context, tx pgx.Tx, actorID string) error {
+	if _, err := tx.Exec(ctx, `LOCK TABLE platform_roles IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return err
+	}
+	var ok bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM platform_roles WHERE account_id = $1 AND role = 'owner')`,
+		actorID).Scan(&ok); err != nil {
+		return err
+	}
+	if !ok {
+		return ErrForbidden
+	}
+	return nil
 }
 
 func logRole(ctx context.Context, tx pgx.Tx, actorID, targetID, action string) error {

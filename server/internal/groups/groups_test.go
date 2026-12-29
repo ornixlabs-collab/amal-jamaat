@@ -453,3 +453,42 @@ func TestAdminsRemoveMembersBelowThem(t *testing.T) {
 		t.Error("ali should be removed, and with no group left, deleted")
 	}
 }
+
+// Two Owners remove each other at the same time: one wins and the
+// platform keeps exactly one Owner. (A regression guard for role changes
+// under concurrency; the in-transaction Owner check also closes the gap
+// where an Owner demoted between check and change could still act, which
+// a test cannot force without hooks.)
+func TestTwoOwnersRemovingEachOtherLeaveOneOwner(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	f.account("sara")
+	noErr(t, f.svc.GrantPlatformRole(f.ctx, "karim", "sara", Owner))
+
+	for round := 0; round < 5; round++ {
+		errs := make(chan error, 2)
+		go func() { errs <- f.svc.RevokePlatformRole(f.ctx, "karim", "sara", Owner) }()
+		go func() { errs <- f.svc.RevokePlatformRole(f.ctx, "sara", "karim", Owner) }()
+		e1, e2 := <-errs, <-errs
+
+		owners := 0
+		for _, id := range []string{"karim", "sara"} {
+			if f.svc.HasPlatformRole(f.ctx, id, Owner) {
+				owners++
+			}
+		}
+		if owners != 1 {
+			t.Fatalf("round %d: %d owners left (errors %v, %v)", round, owners, e1, e2)
+		}
+		if (e1 == nil) == (e2 == nil) {
+			t.Fatalf("round %d: exactly one removal should succeed, got %v and %v", round, e1, e2)
+		}
+		// Put the second Owner back for the next round.
+		winner := "karim"
+		if !f.svc.HasPlatformRole(f.ctx, "karim", Owner) {
+			winner = "sara"
+		}
+		loser := map[string]string{"karim": "sara", "sara": "karim"}[winner]
+		noErr(t, f.svc.GrantPlatformRole(f.ctx, winner, loser, Owner))
+	}
+}

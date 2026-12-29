@@ -43,7 +43,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	handler, closeAll, err := build(ctx)
+	handler, cleanup, closeAll, err := build(ctx)
 	if err != nil {
 		return err
 	}
@@ -64,6 +64,9 @@ func run() error {
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
+	if cleanup != nil {
+		go cleanup(ctx)
+	}
 	fmt.Fprintln(os.Stderr, "api: listening on", addr)
 
 	select {
@@ -79,25 +82,28 @@ func run() error {
 	}
 }
 
-func build(ctx context.Context) (http.Handler, func(), error) {
+// cleanupEvery is how often ended records are deleted.
+const cleanupEvery = time.Hour
+
+func build(ctx context.Context) (http.Handler, func(context.Context), func(), error) {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
 		fmt.Fprintln(os.Stderr, "api: DATABASE_URL not set, using a memory store (development only, sign-in routes only)")
-		return api.NewRouter(auth.NewService(auth.NewMemoryStore(), time.Now), nil, nil), func() {}, nil
+		return api.NewRouter(auth.NewService(auth.NewMemoryStore(), time.Now), nil, nil), nil, func() {}, nil
 	}
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
-		return nil, nil, fmt.Errorf("connect: %w", err)
+		return nil, nil, nil, fmt.Errorf("connect: %w", err)
 	}
 	if err := store.Migrate(ctx, pool); err != nil {
 		pool.Close()
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	pg := store.NewPostgres(pool)
 	g := groups.NewService(pool, time.Now)
 	if err := bootstrapOwner(ctx, pg, g); err != nil {
 		pool.Close()
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	authSvc := auth.NewService(pg, time.Now)
 	authSvc.SetNewAccountGate(func(code string) error {
@@ -105,7 +111,27 @@ func build(ctx context.Context) (http.Handler, func(), error) {
 		defer cancel()
 		return g.AllowNewAccount(gateCtx, code)
 	})
-	return api.NewRouter(authSvc, g, reports.NewService(pool, g, time.Now)), pool.Close, nil
+	return api.NewRouter(authSvc, g, reports.NewService(pool, g, time.Now)), func(ctx context.Context) { runCleanup(ctx, pool) }, pool.Close, nil
+}
+
+// runCleanup deletes ended records now and then every hour until ctx ends.
+// It reports only counts and errors, never what the rows held.
+func runCleanup(ctx context.Context, pool *pgxpool.Pool) {
+	t := time.NewTicker(cleanupEvery)
+	defer t.Stop()
+	for {
+		res, err := store.Cleanup(ctx, pool, time.Now())
+		if err != nil && ctx.Err() == nil {
+			fmt.Fprintln(os.Stderr, "api: cleanup:", err)
+		} else if n := res.Total(); n > 0 {
+			fmt.Fprintln(os.Stderr, "api: cleanup removed", n, "ended rows")
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // bootstrapOwner makes the account of OWNER_PUBLIC_KEY the first Owner,

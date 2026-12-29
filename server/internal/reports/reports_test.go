@@ -337,3 +337,20 @@ func TestChangesReturnsItemsChangedSinceIncludingDeleted(t *testing.T) {
 		t.Errorf("zainab sees changes outside her tree: %+v", none.Items)
 	}
 }
+
+func TestGroupReportLeavesOutRemovedItems(t *testing.T) {
+	w := newWorld(t)
+	f := w.f
+	noErr(t, f.svc.DeleteGroupItem(f.ctx, "yusuf", w.masjid.ID, w.quran))
+	check(f.svc.PushLogs(f.ctx, "ali", []Log{
+		{ItemID: w.fajr, Day: "2026-12-25", Done: true, ChangedAt: f.now.Add(-time.Minute)},
+	}))(t)
+
+	rep := check(f.svc.GroupReport(f.ctx, "yusuf", w.masjid.ID, "2026-12-25", "2026-12-25"))(t)
+
+	for _, m := range rep.Members {
+		if m.DisplayName == "Ali" && m.Score != (rules.Score{Done: 1, Total: 1}) {
+			t.Errorf("ali = %+v, want 1/1 with Quran removed", m.Score)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/auth"
+	"github.com/ornixlabs-collab/amal-jamaat/server/internal/ratelimit"
 )
 
 type testServer struct {
@@ -193,5 +194,55 @@ func TestUnknownRoutesUseTheEnvelope(t *testing.T) {
 
 	if code != http.StatusNotFound || env.Error == nil || env.Error.Code != "not_found" {
 		t.Errorf("got %d %+v, want 404 not_found", code, env)
+	}
+}
+
+func TestRateLimitsAnswer429WithRetryAfter(t *testing.T) {
+	now := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	svc := auth.NewService(auth.NewMemoryStore(), clock)
+	h := NewRouterWithLimits(svc, nil, nil, Limits{
+		Auth:       ratelimit.New(2, time.Minute, clock),
+		PerAccount: ratelimit.New(1, time.Minute, clock),
+	})
+	ts := &testServer{t: t, handler: h, now: now}
+
+	ts.do("POST", "/v1/auth/challenge", "", nil)
+	ts.do("POST", "/v1/auth/challenge", "", nil)
+	req := httptest.NewRequest("POST", "/v1/auth/challenge", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Fatalf("third challenge = %d, Retry-After %q", rec.Code, rec.Header().Get("Retry-After"))
+	}
+	var env envelope
+	_ = json.Unmarshal(rec.Body.Bytes(), &env)
+	if env.Error == nil || env.Error.Code != "rate_limited" {
+		t.Errorf("body = %s", rec.Body.String())
+	}
+}
+
+func TestSignedInRequestsAreLimitedPerAccount(t *testing.T) {
+	now := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	svc := auth.NewService(auth.NewMemoryStore(), clock)
+	ts := &testServer{t: t, now: now}
+	ts.handler = NewRouterWithLimits(svc, nil, nil, Limits{
+		Auth:       ratelimit.New(100, time.Minute, clock),
+		PerAccount: ratelimit.New(2, time.Minute, clock),
+	})
+	pubA, privA := key(t)
+	pubB, privB := key(t)
+	a := ts.signIn(pubA, privA)["token"].(string)
+	b := ts.signIn(pubB, privB)["token"].(string)
+
+	ts.do("GET", "/v1/me", a, nil)
+	ts.do("GET", "/v1/me", a, nil)
+	codeA, _ := ts.do("GET", "/v1/me", a, nil)
+	codeB, _ := ts.do("GET", "/v1/me", b, nil)
+
+	if codeA != http.StatusTooManyRequests || codeB != http.StatusOK {
+		t.Errorf("a third = %d (want 429), b first = %d (want 200)", codeA, codeB)
 	}
 }
