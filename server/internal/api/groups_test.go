@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
 	"net/http"
 	"os"
 	"testing"
@@ -41,8 +43,15 @@ func newPGServer(t *testing.T) *pgServer {
 	ts := &testServer{t: t, now: time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return ts.now }
 	g := groups.NewService(pool, clock)
-	ts.handler = NewRouter(auth.NewService(store.NewPostgres(pool), clock), g, reports.NewService(pool, g, clock))
-	return &pgServer{testServer: ts, groups: g}
+	authSvc := auth.NewService(store.NewPostgres(pool), clock)
+	ts.handler = NewRouter(authSvc, g, reports.NewService(pool, g, clock))
+	ps := &pgServer{testServer: ts, groups: g}
+	// Public sign-up, so tests can make accounts freely; one test turns it off.
+	if _, err := pool.Exec(ctx, `UPDATE server_settings SET signup_mode = 'public'`); err != nil {
+		t.Fatal(err)
+	}
+	authSvc.SetNewAccountGate(func(code string) error { return g.AllowNewAccount(context.Background(), code) })
+	return ps
 }
 
 type user struct {
@@ -151,4 +160,55 @@ func TestGroupRoutesNeedSignIn(t *testing.T) {
 	s := newPGServer(t)
 
 	s.fails("POST", "/v1/groups", user{}, map[string]any{"name": "G"}, http.StatusUnauthorized, "unauthorized")
+}
+
+func TestInviteOnlySignUpOverHTTP(t *testing.T) {
+	s := newPGServer(t)
+	karim := s.owner()
+	st := s.ok("GET", "/v1/settings", karim, nil)
+	st["signup_mode"] = "invite"
+	s.ok("PUT", "/v1/settings", karim, st)
+	g := s.ok("POST", "/v1/groups", karim, map[string]any{"name": "G"})["id"].(string)
+	code := s.ok("POST", "/v1/groups/"+g+"/invites", karim, map[string]any{"uses": 1, "ttl_hours": 1})["code"].(string)
+
+	pub, priv := key(t)
+	try := func(invite string) (int, envelope) {
+		_, env := s.do("POST", "/v1/auth/challenge", "", nil)
+		ch := env.Data.(map[string]any)
+		nonce, _ := base64.StdEncoding.DecodeString(ch["nonce"].(string))
+		return s.do("POST", "/v1/auth/sign-in", "", map[string]string{
+			"public_key":   base64.StdEncoding.EncodeToString(pub),
+			"challenge_id": ch["id"].(string),
+			"signature":    base64.StdEncoding.EncodeToString(ed25519.Sign(priv, auth.SignedMessage(nonce))),
+			"invite_code":  invite,
+		})
+	}
+
+	if code, env := try(""); code != http.StatusForbidden || env.Error.Code != "invite_required" {
+		t.Fatalf("no invite: %d %+v", code, env.Error)
+	}
+	if got, env := try(code); got != http.StatusOK {
+		t.Fatalf("with invite: %d %+v", got, env.Error)
+	}
+	if got, _ := try(""); got != http.StatusOK {
+		t.Errorf("an existing account signs in without an invite, got %d", got)
+	}
+}
+
+func TestSettingsAndNoticesOverHTTP(t *testing.T) {
+	s := newPGServer(t)
+	karim, ali := s.owner(), s.user()
+
+	s.fails("GET", "/v1/settings", ali, nil, http.StatusForbidden, "forbidden")
+	st := s.ok("GET", "/v1/settings", karim, nil)
+	st["reminder_limit"] = 99
+	s.fails("PUT", "/v1/settings", karim, st, http.StatusBadRequest, "invalid")
+
+	n := s.ok("POST", "/v1/notices", karim, map[string]any{"title": "Ramadan timetable", "until": s.now.Add(24 * time.Hour).Format(time.RFC3339)})
+	list := s.ok("GET", "/v1/notices", ali, nil)["notices"].([]any)
+	if len(list) != 1 || list[0].(map[string]any)["title"] != "Ramadan timetable" {
+		t.Errorf("notices = %+v", list)
+	}
+	s.fails("POST", "/v1/notices", ali, map[string]any{"title": "x", "until": s.now.Add(time.Hour).Format(time.RFC3339)}, http.StatusForbidden, "forbidden")
+	s.ok("DELETE", "/v1/notices/"+n["id"].(string), karim, nil)
 }

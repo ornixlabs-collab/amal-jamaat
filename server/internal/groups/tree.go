@@ -13,7 +13,7 @@ func (s *Service) CreateGroup(ctx context.Context, actorID, name, parentID strin
 	if err != nil {
 		return Group{}, err
 	}
-	if parentID == "" && !s.isPlatformStaff(ctx, actorID) {
+	if parentID == "" && !s.mayCreateTopLevel(ctx, actorID) {
 		return Group{}, ErrForbidden
 	}
 	if parentID != "" {
@@ -45,9 +45,9 @@ func (s *Service) CreateGroup(ctx context.Context, actorID, name, parentID strin
 }
 
 // MoveGroup puts a group, with everything below it, under a new parent.
-// Platform staff only.
+// Owners, and Deputies while they may run groups.
 func (s *Service) MoveGroup(ctx context.Context, actorID, groupID, newParentID string) error {
-	if !s.isPlatformStaff(ctx, actorID) {
+	if !s.staffMay(ctx, actorID, permGroups) {
 		return ErrForbidden
 	}
 	if err := s.groupExists(ctx, groupID); err != nil {
@@ -84,9 +84,10 @@ func (s *Service) MoveGroup(ctx context.Context, actorID, groupID, newParentID s
 	})
 }
 
-// SetFrozen makes a group read only, or lifts it. Platform staff only.
+// SetFrozen makes a group read only, or lifts it. Owners, and Deputies
+// while they may run groups.
 func (s *Service) SetFrozen(ctx context.Context, actorID, groupID string, frozen bool) error {
-	if !s.isPlatformStaff(ctx, actorID) {
+	if !s.staffMay(ctx, actorID, permGroups) {
 		return ErrForbidden
 	}
 	tag, err := s.pool.Exec(ctx, `UPDATE groups SET frozen = $2 WHERE id = $1`, groupID, frozen)
@@ -120,6 +121,11 @@ func (s *Service) AddMember(ctx context.Context, actorID, groupID, accountID, di
 	}
 	if err := s.canManage(ctx, actorID, groupID); err != nil {
 		return err
+	}
+	if role == Admin {
+		if err := s.mayNameAdmin(ctx, actorID, groupID); err != nil {
+			return err
+		}
 	}
 	_, err = s.pool.Exec(ctx, `
 		INSERT INTO memberships (account_id, group_id, role, display_name) VALUES ($1, $2, $3, $4)

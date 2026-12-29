@@ -45,6 +45,8 @@ var (
 	ErrInviteInvalid = errors.New("groups: invite unknown, used up or expired")
 	ErrFrozen        = errors.New("groups: group is frozen")
 	ErrInvalid       = errors.New("groups: invalid input")
+	// ErrInviteRequired: sign-up is invite only and no usable code was sent.
+	ErrInviteRequired = errors.New("groups: sign-up needs an invite code")
 )
 
 // Group is one node of the tree. ParentID is empty for a top-level group.
@@ -115,7 +117,7 @@ func (s *Service) canManage(ctx context.Context, actorID, groupID string) error 
 	if err := s.groupExists(ctx, groupID); err != nil {
 		return err
 	}
-	if s.isPlatformStaff(ctx, actorID) {
+	if s.staffMay(ctx, actorID, permGroups) {
 		return nil
 	}
 	ok, err := s.isAdminOver(ctx, actorID, groupID)

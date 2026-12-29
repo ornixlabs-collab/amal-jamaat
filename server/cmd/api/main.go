@@ -99,7 +99,13 @@ func build(ctx context.Context) (http.Handler, func(), error) {
 		pool.Close()
 		return nil, nil, err
 	}
-	return api.NewRouter(auth.NewService(pg, time.Now), g, reports.NewService(pool, g, time.Now)), pool.Close, nil
+	authSvc := auth.NewService(pg, time.Now)
+	authSvc.SetNewAccountGate(func(code string) error {
+		gateCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return g.AllowNewAccount(gateCtx, code)
+	})
+	return api.NewRouter(authSvc, g, reports.NewService(pool, g, time.Now)), pool.Close, nil
 }
 
 // bootstrapOwner makes the account of OWNER_PUBLIC_KEY the first Owner,

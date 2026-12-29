@@ -63,6 +63,14 @@ type Store interface {
 type Service struct {
 	store Store
 	now   func() time.Time
+	gate  func(inviteCode string) error
+}
+
+// SetNewAccountGate decides whether a key never seen before may get an
+// account, given the invite code sent with its sign-in. Without a gate
+// every new key gets one. Existing accounts never pass through it.
+func (s *Service) SetNewAccountGate(gate func(inviteCode string) error) {
+	s.gate = gate
 }
 
 // NewService builds a Service. now is the clock, so tests can move time.
@@ -108,6 +116,12 @@ func (s *Service) NewChallenge() (Challenge, error) {
 // SignIn checks the signature over the challenge and returns a session. A
 // new key gets a new random account. The challenge is used up either way.
 func (s *Service) SignIn(pub ed25519.PublicKey, challengeID string, sig []byte) (Session, error) {
+	return s.SignInWithInvite(pub, challengeID, sig, "")
+}
+
+// SignInWithInvite is SignIn with an invite code, which the new account
+// gate may ask for before a new key gets an account.
+func (s *Service) SignInWithInvite(pub ed25519.PublicKey, challengeID string, sig []byte, inviteCode string) (Session, error) {
 	nonce, expires, ok, err := s.store.TakeChallenge(challengeID)
 	if err != nil {
 		return Session{}, err
@@ -122,7 +136,7 @@ func (s *Service) SignIn(pub ed25519.PublicKey, challengeID string, sig []byte) 
 		return Session{}, ErrBadSignature
 	}
 
-	accountID, err := s.accountFor(pub)
+	accountID, err := s.accountFor(pub, inviteCode)
 	if err != nil {
 		return Session{}, err
 	}
@@ -141,10 +155,15 @@ func (s *Service) SignIn(pub ed25519.PublicKey, challengeID string, sig []byte) 
 	return sess, nil
 }
 
-func (s *Service) accountFor(pub ed25519.PublicKey) (string, error) {
+func (s *Service) accountFor(pub ed25519.PublicKey, inviteCode string) (string, error) {
 	id, ok, err := s.store.AccountForKey(pub)
 	if err != nil || ok {
 		return id, err
+	}
+	if s.gate != nil {
+		if err := s.gate(inviteCode); err != nil {
+			return "", err
+		}
 	}
 	raw, err := randomBytes(idSize)
 	if err != nil {

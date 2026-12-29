@@ -31,6 +31,11 @@ func (h *handlers) groupRoutes(r chi.Router) {
 	r.Put("/platform-roles/{account}/{role}", h.grantRole)
 	r.Delete("/platform-roles/{account}/{role}", h.revokeRole)
 	r.Get("/role-log", h.roleLog)
+	r.Get("/settings", h.getSettings)
+	r.Put("/settings", h.putSettings)
+	r.Get("/notices", h.notices)
+	r.Post("/notices", h.createNotice)
+	r.Delete("/notices/{id}", h.deleteNotice)
 }
 
 // writeGroupError maps a groups error to a status and a stable code.
@@ -226,4 +231,60 @@ func (h *handlers) leaveGroup(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) removeMember(w http.ResponseWriter, r *http.Request) {
 	deleted, err := h.groups.RemoveMember(r.Context(), accountFrom(r), chi.URLParam(r, "id"), chi.URLParam(r, "account"))
 	writeLeft(w, deleted, err)
+}
+
+// getSettings: Owners and Deputies only.
+func (h *handlers) getSettings(w http.ResponseWriter, r *http.Request) {
+	if !h.groups.HasPlatformRole(r.Context(), accountFrom(r), groups.Owner) && !h.groups.HasPlatformRole(r.Context(), accountFrom(r), groups.Deputy) {
+		writeGroupError(w, groups.ErrForbidden)
+		return
+	}
+	st, err := h.groups.Settings(r.Context())
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	writeData(w, st)
+}
+
+func (h *handlers) putSettings(w http.ResponseWriter, r *http.Request) {
+	var st groups.Settings
+	if !decode(w, r, &st) {
+		return
+	}
+	done(w, h.groups.UpdateSettings(r.Context(), accountFrom(r), st))
+}
+
+// notices: every signed-in account sees the live notices.
+func (h *handlers) notices(w http.ResponseWriter, r *http.Request) {
+	list, err := h.groups.ActiveNotices(r.Context())
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	if list == nil {
+		list = []groups.Notice{}
+	}
+	writeData(w, map[string]any{"notices": list})
+}
+
+func (h *handlers) createNotice(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Title string    `json:"title"`
+		Body  string    `json:"body"`
+		Until time.Time `json:"until"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	n, err := h.groups.CreateNotice(r.Context(), accountFrom(r), req.Title, req.Body, req.Until)
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	writeData(w, n)
+}
+
+func (h *handlers) deleteNotice(w http.ResponseWriter, r *http.Request) {
+	done(w, h.groups.DeleteNotice(r.Context(), accountFrom(r), chi.URLParam(r, "id")))
 }

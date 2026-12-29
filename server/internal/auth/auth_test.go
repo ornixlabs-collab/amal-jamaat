@@ -209,3 +209,31 @@ func TestTheStoreNeverHoldsTheRawToken(t *testing.T) {
 		t.Error("store keeps the raw token; it should keep only a hash")
 	}
 }
+
+func TestTheNewAccountGateDecidesForNewKeysOnly(t *testing.T) {
+	s, _ := newTestService(t)
+	gateErr := errors.New("closed")
+	var seen []string
+	s.SetNewAccountGate(func(invite string) error {
+		seen = append(seen, invite)
+		if invite == "GOOD" {
+			return nil
+		}
+		return gateErr
+	})
+	pub, priv := newKey(t)
+
+	ch, _ := s.NewChallenge()
+	if _, err := s.SignInWithInvite(pub, ch.ID, ed25519.Sign(priv, SignedMessage(ch.Nonce)), "BAD"); !errors.Is(err, gateErr) {
+		t.Fatalf("bad invite err = %v", err)
+	}
+	ch, _ = s.NewChallenge()
+	if _, err := s.SignInWithInvite(pub, ch.ID, ed25519.Sign(priv, SignedMessage(ch.Nonce)), "GOOD"); err != nil {
+		t.Fatal(err)
+	}
+	signIn(t, s, pub, priv) // existing key: no invite needed
+
+	if len(seen) != 2 {
+		t.Errorf("gate asked %d times, want 2 (never for an existing key)", len(seen))
+	}
+}

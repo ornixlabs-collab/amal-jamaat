@@ -88,6 +88,7 @@ type signInRequest struct {
 	PublicKey   string `json:"public_key"`
 	ChallengeID string `json:"challenge_id"`
 	Signature   string `json:"signature"`
+	InviteCode  string `json:"invite_code"`
 }
 
 func (h *handlers) signIn(w http.ResponseWriter, r *http.Request) {
@@ -107,8 +108,10 @@ func (h *handlers) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sess, err := h.auth.SignIn(pub, req.ChallengeID, sig)
+	sess, err := h.auth.SignInWithInvite(pub, req.ChallengeID, sig, req.InviteCode)
 	switch {
+	case errors.Is(err, groups.ErrInviteRequired):
+		writeError(w, http.StatusForbidden, "invite_required", "sign-up needs a valid invite code")
 	case errors.Is(err, auth.ErrUnknownChallenge):
 		writeError(w, http.StatusUnauthorized, "bad_challenge", "challenge unknown, used or expired")
 	case errors.Is(err, auth.ErrBadSignature):
