@@ -1,0 +1,17 @@
+# HTTPS for the Jamaat API. No `log` directive, so Caddy writes no access
+# log: no IP address of any phone is ever kept.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+	reverse_proxy api:8080 {
+		header_up -X-Forwarded-For
+		header_up -X-Real-IP
+	}
+}

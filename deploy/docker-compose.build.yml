@@ -1,0 +1,9 @@
+# Build the API image from this checkout instead of pulling it:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  api:
+    image: amal-jamaat:local
+    build:
+      context: ../server
+      args:
+        VERSION: ${API_VERSION:-local}

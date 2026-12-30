@@ -1,0 +1,69 @@
+# Amal Jamaat in production: the API, PostgreSQL and Caddy (HTTPS from
+# Let's Encrypt). Only Caddy is reachable from outside; nothing writes an
+# access log. Settings come from .env next to this file (see .env.example).
+name: amal-jamaat
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: jamaat
+      POSTGRES_USER: jamaat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jamaat -d jamaat"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    shm_size: 256mb
+    logging: &logging
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  api:
+    image: ${API_IMAGE:-ghcr.io/ornixlabs-collab/amal-jamaat:latest}
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://jamaat:${POSTGRES_PASSWORD}@db:5432/jamaat?sslmode=disable&pool_max_conns=${DB_POOL_MAX:-20}
+      OWNER_PUBLIC_KEY: ${OWNER_PUBLIC_KEY:-}
+      ADDR: 0.0.0.0:8080
+    networks: [internal]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [internal, public]
+    logging: *logging
+
+volumes:
+  db:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+    internal: true
+  public:
