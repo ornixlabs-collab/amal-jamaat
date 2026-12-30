@@ -158,3 +158,42 @@ func (s *Service) MyGroups(ctx context.Context, accountID string) ([]MyGroup, er
 		return g, err
 	})
 }
+
+// GroupSummary is one group in the staff's list of every group.
+type GroupSummary struct {
+	Group
+	Members int
+}
+
+// AllGroups lists every group, parents before children, for Owners and
+// Deputies: they can manage groups they are not members of.
+func (s *Service) AllGroups(ctx context.Context, actorID string) ([]GroupSummary, error) {
+	if !s.isPlatformStaff(ctx, actorID) {
+		return nil, ErrForbidden
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT g.id, g.name, coalesce(g.parent_id, ''), g.frozen,
+			(SELECT count(*) FROM memberships m WHERE m.group_id = g.id),
+			(SELECT max(depth) FROM group_paths p WHERE p.descendant_id = g.id) AS depth
+		FROM groups g ORDER BY depth, g.name, g.id`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (GroupSummary, error) {
+		var g GroupSummary
+		var depth int
+		err := r.Scan(&g.ID, &g.Name, &g.ParentID, &g.Frozen, &g.Members, &depth)
+		return g, err
+	})
+}
+
+// PlatformRoles lists the platform roles an account holds.
+func (s *Service) PlatformRoles(ctx context.Context, accountID string) []PlatformRole {
+	roles := []PlatformRole{}
+	for _, r := range []PlatformRole{Owner, Deputy} {
+		if s.HasPlatformRole(ctx, accountID, r) {
+			roles = append(roles, r)
+		}
+	}
+	return roles
+}

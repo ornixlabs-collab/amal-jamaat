@@ -20,6 +20,7 @@ const (
 func (h *handlers) groupRoutes(r chi.Router) {
 	r.Get("/me/groups", h.myGroups)
 	r.Post("/groups", h.createGroup)
+	r.Get("/groups", h.allGroups)
 	r.Post("/groups/{id}/move", h.moveGroup)
 	r.Post("/groups/{id}/freeze", h.freezeGroup)
 	r.Delete("/groups/{id}", h.disbandGroup)
@@ -89,6 +90,20 @@ func (h *handlers) myGroups(w http.ResponseWriter, r *http.Request) {
 			"id": g.ID, "name": g.Name, "parent_id": g.ParentID, "frozen": g.Frozen,
 			"role": string(g.Role), "display_name": g.DisplayName,
 		})
+	}
+	writeData(w, map[string]any{"groups": out})
+}
+
+// allGroups: every group, for Owners and Deputies.
+func (h *handlers) allGroups(w http.ResponseWriter, r *http.Request) {
+	list, err := h.groups.AllGroups(r.Context(), accountFrom(r))
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(list))
+	for _, g := range list {
+		out = append(out, map[string]any{"id": g.ID, "name": g.Name, "parent_id": g.ParentID, "frozen": g.Frozen, "members": g.Members})
 	}
 	writeData(w, map[string]any{"groups": out})
 }

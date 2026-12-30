@@ -212,3 +212,23 @@ func TestSettingsAndNoticesOverHTTP(t *testing.T) {
 	s.fails("POST", "/v1/notices", ali, map[string]any{"title": "x", "until": s.now.Add(time.Hour).Format(time.RFC3339)}, http.StatusForbidden, "forbidden")
 	s.ok("DELETE", "/v1/notices/"+n["id"].(string), karim, nil)
 }
+
+func TestStaffSeeEveryGroupAndTheirRolesOverHTTP(t *testing.T) {
+	s := newPGServer(t)
+	karim, ali := s.owner(), s.user()
+	s.ok("POST", "/v1/groups", karim, map[string]any{"name": "Masjid"})
+
+	all := s.ok("GET", "/v1/groups", karim, nil)["groups"].([]any)
+	if len(all) != 1 || all[0].(map[string]any)["members"] != float64(0) {
+		t.Errorf("groups = %+v", all)
+	}
+	s.fails("GET", "/v1/groups", ali, nil, http.StatusForbidden, "forbidden")
+
+	roles := s.ok("GET", "/v1/me", karim, nil)["platform_roles"].([]any)
+	if len(roles) != 1 || roles[0] != "owner" {
+		t.Errorf("karim roles = %v", roles)
+	}
+	if roles := s.ok("GET", "/v1/me", ali, nil)["platform_roles"].([]any); len(roles) != 0 {
+		t.Errorf("ali roles = %v", roles)
+	}
+}

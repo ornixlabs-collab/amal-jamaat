@@ -181,7 +181,13 @@ func accountFrom(r *http.Request) string {
 }
 
 func (h *handlers) me(w http.ResponseWriter, r *http.Request) {
-	writeData(w, map[string]any{"account_id": accountFrom(r)})
+	roles := []string{}
+	if h.groups != nil {
+		for _, role := range h.groups.PlatformRoles(r.Context(), accountFrom(r)) {
+			roles = append(roles, string(role))
+		}
+	}
+	writeData(w, map[string]any{"account_id": accountFrom(r), "platform_roles": roles})
 }
 
 func (h *handlers) deleteAccount(w http.ResponseWriter, r *http.Request) {

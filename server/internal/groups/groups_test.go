@@ -492,3 +492,28 @@ func TestTwoOwnersRemovingEachOtherLeaveOneOwner(t *testing.T) {
 		noErr(t, f.svc.GrantPlatformRole(f.ctx, winner, loser, Owner))
 	}
 }
+
+func TestStaffListEveryGroupAndTheirRoles(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	f.account("sara")
+	f.account("ali")
+	noErr(t, f.svc.GrantPlatformRole(f.ctx, "karim", "sara", Deputy))
+	masjid := check(f.svc.CreateGroup(f.ctx, "karim", "Masjid", ""))(t)
+	check(f.svc.CreateGroup(f.ctx, "karim", "Circle", masjid.ID))(t)
+	noErr(t, f.svc.AddMember(f.ctx, "karim", masjid.ID, "ali", "Ali", Member))
+
+	all := check(f.svc.AllGroups(f.ctx, "sara"))(t)
+	if len(all) != 2 || all[0].Name != "Masjid" || all[0].Members != 1 || all[1].ParentID != masjid.ID || all[1].Members != 0 {
+		t.Errorf("all groups = %+v", all)
+	}
+	_, err := f.svc.AllGroups(f.ctx, "ali")
+	wantErr(t, err, ErrForbidden)
+
+	if roles := f.svc.PlatformRoles(f.ctx, "karim"); len(roles) != 1 || roles[0] != Owner {
+		t.Errorf("karim roles = %v", roles)
+	}
+	if roles := f.svc.PlatformRoles(f.ctx, "ali"); len(roles) != 0 {
+		t.Errorf("ali roles = %v", roles)
+	}
+}
