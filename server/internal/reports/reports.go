@@ -94,9 +94,14 @@ type Report struct {
 
 // View is one opening of a report by someone else.
 type View struct {
-	ViewerID string    `json:"viewer_id"`
-	Day      string    `json:"day"`
-	At       time.Time `json:"at"`
+	ViewerID string `json:"viewer_id"`
+	// ViewerName is the viewer's name in the nearest group at or above one
+	// of the member's groups ("" for an Owner or Deputy outside them).
+	ViewerName string `json:"viewer_name"`
+	// ViewerRole is "admin", "owner", "deputy" or "" (account gone).
+	ViewerRole string    `json:"viewer_role"`
+	Day        string    `json:"day"`
+	At         time.Time `json:"at"`
 }
 
 // Service runs list, sync and report actions.

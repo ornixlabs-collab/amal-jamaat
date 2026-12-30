@@ -154,7 +154,10 @@ func (h *handlers) myViews(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]map[string]any, 0, len(views))
 	for _, v := range views {
-		out = append(out, map[string]any{"viewer_id": v.ViewerID, "day": v.Day, "at": v.At.UTC().Format(time.RFC3339)})
+		out = append(out, map[string]any{
+			"viewer_id": v.ViewerID, "viewer_name": v.ViewerName, "viewer_role": v.ViewerRole,
+			"day": v.Day, "at": v.At.UTC().Format(time.RFC3339),
+		})
 	}
 	writeData(w, map[string]any{"views": out})
 }

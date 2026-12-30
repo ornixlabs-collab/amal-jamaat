@@ -101,14 +101,28 @@ func (s *Service) ViewsOf(ctx context.Context, accountID string, limit int) ([]V
 		limit = maxViews
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT coalesce(viewer_id, ''), to_char(day, 'YYYY-MM-DD'), viewed_at FROM report_views
-		WHERE target_id = $1 ORDER BY viewed_at DESC, id DESC LIMIT $2`, accountID, limit)
+		SELECT coalesce(v.viewer_id, ''), to_char(v.day, 'YYYY-MM-DD'), v.viewed_at,
+			coalesce((SELECT m.display_name FROM memberships m
+				JOIN group_paths p ON p.ancestor_id = m.group_id
+				JOIN memberships t ON t.group_id = p.descendant_id AND t.account_id = v.target_id
+				WHERE m.account_id = v.viewer_id ORDER BY p.depth LIMIT 1), ''),
+			coalesce((SELECT CASE WHEN bool_or(role = 'owner') THEN 'owner' ELSE 'deputy' END
+				FROM platform_roles WHERE account_id = v.viewer_id HAVING count(*) > 0), '')
+		FROM report_views v
+		WHERE v.target_id = $1 ORDER BY v.viewed_at DESC, v.id DESC LIMIT $2`, accountID, limit)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (View, error) {
 		var v View
-		err := r.Scan(&v.ViewerID, &v.Day, &v.At)
+		var platformRole string
+		err := r.Scan(&v.ViewerID, &v.Day, &v.At, &v.ViewerName, &platformRole)
+		switch {
+		case v.ViewerName != "":
+			v.ViewerRole = "admin"
+		default:
+			v.ViewerRole = platformRole
+		}
 		return v, err
 	})
 }

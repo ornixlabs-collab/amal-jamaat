@@ -223,6 +223,9 @@ func TestDayReportScoresWithTheSharedRulesAndLogsTheView(t *testing.T) {
 	if len(views) != 1 || views[0].ViewerID != "yusuf" || views[0].Day != "2026-12-25" {
 		t.Errorf("views = %+v", views)
 	}
+	if views[0].ViewerName != "Yusuf" || views[0].ViewerRole != "admin" {
+		t.Errorf("viewer = %q %q, want Yusuf admin (his name in the group above ali's)", views[0].ViewerName, views[0].ViewerRole)
+	}
 }
 
 func TestReportsFollowTheTreeAndOwnViewsAreNotLogged(t *testing.T) {
@@ -237,6 +240,9 @@ func TestReportsFollowTheTreeAndOwnViewsAreNotLogged(t *testing.T) {
 	views := check(f.svc.ViewsOf(f.ctx, "ali", 10))(t)
 	if len(views) != 1 || views[0].ViewerID != "karim" {
 		t.Errorf("only karim's view should be logged, got %+v", views)
+	}
+	if views[0].ViewerName != "" || views[0].ViewerRole != "owner" {
+		t.Errorf("viewer = %q %q, want no name and the owner role", views[0].ViewerName, views[0].ViewerRole)
 	}
 }
 
