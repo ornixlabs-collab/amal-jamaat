@@ -54,6 +54,7 @@ type Item struct {
 	Deleted  bool
 	Key      string // one of the app's standard amal, or ""
 	Category string
+	Own      bool // the member's own shared item, not a group's
 }
 
 // Log is one change from a phone.

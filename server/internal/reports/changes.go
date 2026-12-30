@@ -32,7 +32,7 @@ func (s *Service) Changes(ctx context.Context, accountID string, since time.Time
 	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Item, error) {
 		var it Item
 		var kind, schedule string
-		err := r.Scan(&it.ID, &it.Name, &kind, &it.Target, &schedule, &it.Days, &it.Required, &it.Key, &it.Category, &it.Deleted)
+		err := r.Scan(&it.ID, &it.Name, &kind, &it.Target, &schedule, &it.Days, &it.Required, &it.Key, &it.Category, &it.Own, &it.Deleted)
 		it.Kind, it.Schedule = rulesKind(kind), rulesSchedule(schedule)
 		return it, err
 	})

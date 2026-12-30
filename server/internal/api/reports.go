@@ -15,6 +15,7 @@ import (
 func (h *handlers) reportRoutes(r chi.Router) {
 	r.Get("/me/items", h.myItems)
 	r.Put("/me/items/{item}", h.putOwnItem)
+	r.Delete("/me/items/{item}", h.deleteOwnItem)
 	r.Post("/groups/{id}/items", h.putGroupItem)
 	r.Delete("/groups/{id}/items/{item}", h.deleteGroupItem)
 	r.Post("/sync/logs", h.pushLogs)
@@ -58,7 +59,15 @@ func itemJSON(it reports.Item) map[string]any {
 		days = []int{}
 	}
 	return map[string]any{"id": it.ID, "name": it.Name, "kind": string(it.Kind), "target": it.Target,
-		"schedule": string(it.Schedule), "days": days, "required": it.Required, "key": it.Key, "category": it.Category}
+		"schedule": string(it.Schedule), "days": days, "required": it.Required, "key": it.Key, "category": it.Category, "own": it.Own}
+}
+
+func (h *handlers) deleteOwnItem(w http.ResponseWriter, r *http.Request) {
+	if err := h.reports.DeleteOwnItem(r.Context(), accountFrom(r), chi.URLParam(r, "item")); err != nil {
+		writeReportError(w, err)
+		return
+	}
+	writeData(w, map[string]any{"ok": true})
 }
 
 func (h *handlers) myItems(w http.ResponseWriter, r *http.Request) {

@@ -6,7 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const itemColumns = `i.id, i.name, i.kind, i.target, i.schedule, i.days, i.required, coalesce(i.key, ''), i.category`
+const itemColumns = `i.id, i.name, i.kind, i.target, i.schedule, i.days, i.required, coalesce(i.key, ''), i.category, i.account_id IS NOT NULL`
 
 // visibleItems: own items, and the lists of every group the account is in
 // and of every group above those.
@@ -47,6 +47,16 @@ func (s *Service) PutGroupItem(ctx context.Context, actorID, groupID string, it 
 		return Item{}, ErrForbidden
 	}
 	return it, err
+}
+
+// DeleteOwnItem erases a member's own shared item and every log of it:
+// turning sharing off leaves nothing of it on the server.
+func (s *Service) DeleteOwnItem(ctx context.Context, accountID, itemID string) error {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM amal_items WHERE id = $1 AND account_id = $2`, itemID, accountID)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrForbidden
+	}
+	return err
 }
 
 // DeleteGroupItem takes an item off a group's list. Logs stay, so older
@@ -97,7 +107,7 @@ func (s *Service) ItemsFor(ctx context.Context, accountID string) ([]Item, error
 func scanItem(r pgx.CollectableRow) (Item, error) {
 	var it Item
 	var kind, schedule string
-	err := r.Scan(&it.ID, &it.Name, &kind, &it.Target, &schedule, &it.Days, &it.Required, &it.Key, &it.Category)
+	err := r.Scan(&it.ID, &it.Name, &kind, &it.Target, &schedule, &it.Days, &it.Required, &it.Key, &it.Category, &it.Own)
 	it.Kind, it.Schedule = rulesKind(kind), rulesSchedule(schedule)
 	return it, err
 }

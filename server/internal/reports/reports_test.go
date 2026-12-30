@@ -148,6 +148,38 @@ func TestAMemberAddsOwnSharedItems(t *testing.T) {
 	}
 }
 
+func TestOwnItemsAreFlaggedAndUnsharingErasesThem(t *testing.T) {
+	w := newWorld(t)
+	f := w.f
+	check(f.svc.PutOwnItem(f.ctx, "ali", Item{ID: "ali-own-0001", Name: "Duha", Kind: rules.Check, Schedule: rules.Daily}))(t)
+	check(f.svc.PushLogs(f.ctx, "ali", []Log{{ItemID: "ali-own-0001", Day: "2026-12-25", Done: true, ChangedAt: f.now.Add(-time.Minute)}}))(t)
+
+	set := check(f.svc.Changes(f.ctx, "ali", time.Time{}))(t)
+	own := 0
+	for _, it := range set.Items {
+		if it.Own {
+			own++
+			if it.ID != "ali-own-0001" {
+				t.Errorf("own flag on %s", it.ID)
+			}
+		}
+	}
+	if own != 1 {
+		t.Errorf("want 1 own item flagged, got %d", own)
+	}
+
+	wantErr(t, f.svc.DeleteOwnItem(f.ctx, "zainab", "ali-own-0001"), ErrForbidden)
+	noErr(t, f.svc.DeleteOwnItem(f.ctx, "ali", "ali-own-0001"))
+
+	var items, logs int
+	noErr(t, f.svc.pool.QueryRow(f.ctx, `SELECT count(*) FROM amal_items WHERE id = 'ali-own-0001'`).Scan(&items))
+	noErr(t, f.svc.pool.QueryRow(f.ctx, `SELECT count(*) FROM daily_logs WHERE item_id = 'ali-own-0001'`).Scan(&logs))
+	if items != 0 || logs != 0 {
+		t.Errorf("unsharing should erase the item and its logs, left %d items %d logs", items, logs)
+	}
+	wantErr(t, f.svc.DeleteOwnItem(f.ctx, "ali", w.fajr), ErrForbidden)
+}
+
 func TestPushKeepsTheNewerChange(t *testing.T) {
 	w := newWorld(t)
 	f := w.f
