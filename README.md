@@ -30,4 +30,4 @@ cd server
 go run ./cmd/keygen
 ```
 
-It prints 12 recovery words and an `OWNER_PUBLIC_KEY=...` line. Set that variable on the server (with `DATABASE_URL`) and start it: the account becomes the first Owner, once. Then, on the Owner's phone, open the Jamaat tab, choose "Restore with my 12 words" and type the words. Nothing is saved or sent by `keygen`; keep the words private, they are the only way into the account.
+It prints 12 recovery words and an `OWNER_PUBLIC_KEY=...` line. Set that variable on the server (with `DATABASE_URL`) and start it: the account becomes the first Owner, once. Then, on the Owner's phone, open the Jamaat tab, choose "Restore an earlier account" and type the 12 words. Nothing is saved or sent by `keygen`; keep the words private, they are the only way into the account.
