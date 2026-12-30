@@ -141,3 +141,35 @@ func TestSignupGateFollowsTheMode(t *testing.T) {
 	noErr(t, f.svc.UpdateSettings(f.ctx, "karim", s))
 	noErr(t, f.svc.AllowNewAccount(f.ctx, ""))
 }
+
+func TestSettingsAndRolesAreCachedUntilChanged(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	f.account("sara")
+
+	if _, err := f.svc.Settings(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	// A change straight in the database is not seen while cached...
+	if _, err := f.svc.pool.Exec(f.ctx, `UPDATE server_settings SET signup_mode = 'public'`); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := f.svc.Settings(f.ctx); st.SignupMode != SignupInvite {
+		t.Errorf("signup = %s, want the cached invite", st.SignupMode)
+	}
+	// ...but a change through the service clears the cache at once.
+	if f.svc.HasPlatformRole(f.ctx, "sara", Deputy) {
+		t.Fatal("sara is no deputy yet")
+	}
+	noErr(t, f.svc.GrantPlatformRole(f.ctx, "karim", "sara", Deputy))
+	if !f.svc.HasPlatformRole(f.ctx, "sara", Deputy) {
+		t.Error("a granted role must show at once")
+	}
+	if st, _ := f.svc.Settings(f.ctx); st.SignupMode != SignupPublic {
+		t.Errorf("signup = %s, want public after the cache was cleared", st.SignupMode)
+	}
+	noErr(t, f.svc.RevokePlatformRole(f.ctx, "karim", "sara", Deputy))
+	if f.svc.HasPlatformRole(f.ctx, "sara", Deputy) {
+		t.Error("a revoked role must go at once")
+	}
+}

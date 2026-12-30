@@ -44,6 +44,16 @@ type Limits struct {
 	PerAccount *ratelimit.Limiter
 }
 
+// Options are the router's production extras: the database ping for
+// /readyz and the version /healthz reports.
+type Options struct {
+	Ping    Pinger
+	Version string
+}
+
+// requestDeadline bounds each request's work, below the server's write timeout.
+const requestDeadline = 10 * time.Second
+
 const (
 	authPerMinute    = 600
 	accountPerMinute = 300
@@ -60,9 +70,23 @@ func NewRouter(svc *auth.Service, g *groups.Service, rep *reports.Service) http.
 
 // NewRouterWithLimits is NewRouter with chosen limits.
 func NewRouterWithLimits(svc *auth.Service, g *groups.Service, rep *reports.Service, lim Limits) http.Handler {
+	return NewRouterWith(svc, g, rep, lim, Options{Version: "dev"})
+}
+
+// NewProductionRouter is NewRouter with the health checks wired to the database.
+func NewProductionRouter(svc *auth.Service, g *groups.Service, rep *reports.Service, opt Options) http.Handler {
+	return NewRouterWith(svc, g, rep, Limits{
+		Auth:       ratelimit.New(authPerMinute, time.Minute, time.Now),
+		PerAccount: ratelimit.New(accountPerMinute, time.Minute, time.Now),
+	}, opt)
+}
+
+// NewRouterWith wires every route with chosen limits and options.
+func NewRouterWith(svc *auth.Service, g *groups.Service, rep *reports.Service, lim Limits, opt Options) http.Handler {
 	h := &handlers{auth: svc, groups: g, reports: rep}
 	r := chi.NewRouter()
-	r.Use(securityHeaders, limitBody)
+	r.Use(recoverPanics, securityHeaders, limitBody, requestTimeout(requestDeadline))
+	healthRoutes(r, opt.Ping, opt.Version)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such route")
 	})

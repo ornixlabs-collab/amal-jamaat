@@ -59,13 +59,14 @@ type Group struct {
 
 // Service runs every group action and its access check.
 type Service struct {
-	pool *pgxpool.Pool
-	now  func() time.Time
+	pool  *pgxpool.Pool
+	now   func() time.Time
+	cache *cache
 }
 
 // NewService builds a Service. now is the clock, so tests can move time.
 func NewService(pool *pgxpool.Pool, now func() time.Time) *Service {
-	return &Service{pool: pool, now: now}
+	return &Service{pool: pool, now: now, cache: newCache()}
 }
 
 func newID() (string, error) {
@@ -88,11 +89,8 @@ func cleanName(s string, max int) (string, error) {
 // HasPlatformRole reports whether account holds role. A failed query
 // counts as no.
 func (s *Service) HasPlatformRole(ctx context.Context, accountID string, role PlatformRole) bool {
-	var ok bool
-	err := s.pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM platform_roles WHERE account_id = $1 AND role = $2)`,
-		accountID, string(role)).Scan(&ok)
-	return err == nil && ok
+	r := s.rolesOf(ctx, accountID)
+	return (role == Owner && r.owner) || (role == Deputy && r.deputy)
 }
 
 func (s *Service) isPlatformStaff(ctx context.Context, accountID string) bool {

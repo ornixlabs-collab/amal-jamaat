@@ -19,6 +19,7 @@ type LogEntry struct {
 // BootstrapOwner makes account the first Owner, only while no Owner exists.
 // The server calls it at start with the account named in its config.
 func (s *Service) BootstrapOwner(ctx context.Context, accountID string) error {
+	defer s.cache.forget()
 	return s.inTx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `LOCK TABLE platform_roles IN EXCLUSIVE MODE`); err != nil {
 			return err
@@ -35,6 +36,7 @@ func (s *Service) BootstrapOwner(ctx context.Context, accountID string) error {
 
 // GrantPlatformRole: only Owners give platform roles.
 func (s *Service) GrantPlatformRole(ctx context.Context, actorID, targetID string, role PlatformRole) error {
+	defer s.cache.forget()
 	return s.inTx(ctx, func(tx pgx.Tx) error {
 		if err := lockAsOwner(ctx, tx, actorID); err != nil {
 			return err
@@ -52,6 +54,7 @@ func (s *Service) GrantPlatformRole(ctx context.Context, actorID, targetID strin
 // RevokePlatformRole: only Owners remove platform roles, and the last
 // Owner always stays.
 func (s *Service) RevokePlatformRole(ctx context.Context, actorID, targetID string, role PlatformRole) error {
+	defer s.cache.forget()
 	return s.inTx(ctx, func(tx pgx.Tx) error {
 		if err := lockAsOwner(ctx, tx, actorID); err != nil {
 			return err

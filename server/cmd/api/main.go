@@ -7,6 +7,9 @@
 //	ADDR              listen address, default 127.0.0.1:8080.
 //	OWNER_PUBLIC_KEY  base64 Ed25519 public key of the first Owner. Used only
 //	                  while the platform has no Owner.
+//
+// With -healthcheck it asks the running server's /readyz and exits 0 or 1,
+// for container health checks (the image has no shell or curl).
 package main
 
 import (
@@ -20,6 +23,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -32,7 +36,13 @@ import (
 	"github.com/ornixlabs-collab/amal-jamaat/server/internal/store"
 )
 
+// version is set at build time: -ldflags "-X main.version=1.2.3".
+var version = "dev"
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "-healthcheck" {
+		os.Exit(healthcheck())
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "api:", err)
 		os.Exit(1)
@@ -60,6 +70,7 @@ func run() error {
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
 	}
 
 	errc := make(chan error, 1)
@@ -67,7 +78,7 @@ func run() error {
 	if cleanup != nil {
 		go cleanup(ctx)
 	}
-	fmt.Fprintln(os.Stderr, "api: listening on", addr)
+	fmt.Fprintln(os.Stderr, "api: version", version, "listening on", addr)
 
 	select {
 	case err := <-errc:
@@ -91,9 +102,9 @@ func build(ctx context.Context) (http.Handler, func(context.Context), func(), er
 		fmt.Fprintln(os.Stderr, "api: DATABASE_URL not set, using a memory store (development only, sign-in routes only)")
 		return api.NewRouter(auth.NewService(auth.NewMemoryStore(), time.Now), nil, nil), nil, func() {}, nil
 	}
-	pool, err := pgxpool.New(ctx, url)
+	pool, err := connect(ctx, url)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("connect: %w", err)
+		return nil, nil, nil, err
 	}
 	if err := store.Migrate(ctx, pool); err != nil {
 		pool.Close()
@@ -111,7 +122,69 @@ func build(ctx context.Context) (http.Handler, func(context.Context), func(), er
 		defer cancel()
 		return g.AllowNewAccount(gateCtx, code)
 	})
-	return api.NewRouter(authSvc, g, reports.NewService(pool, g, time.Now)), func(ctx context.Context) { runCleanup(ctx, pool) }, pool.Close, nil
+	handler := api.NewProductionRouter(authSvc, g, reports.NewService(pool, g, time.Now), api.Options{Ping: pool.Ping, Version: version})
+	return handler, func(ctx context.Context) { runCleanup(ctx, pool) }, pool.Close, nil
+}
+
+// connectWait is how long the server waits for the database at start.
+const connectWait = 60 * time.Second
+
+// connect opens the pool with production defaults (any pool_* parameter in
+// DATABASE_URL wins) and waits for the database to answer.
+func connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("DATABASE_URL: %w", err)
+	}
+	if !strings.Contains(url, "pool_max_conn_idle_time") {
+		cfg.MaxConnIdleTime = 5 * time.Minute
+	}
+	if !strings.Contains(url, "pool_max_conn_lifetime") {
+		cfg.MaxConnLifetime = time.Hour
+	}
+	if !strings.Contains(url, "pool_health_check_period") {
+		cfg.HealthCheckPeriod = 30 * time.Second
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("connect: %w", err)
+	}
+	deadline := time.Now().Add(connectWait)
+	for {
+		pingCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		err = pool.Ping(pingCtx)
+		cancel()
+		if err == nil {
+			return pool, nil
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			pool.Close()
+			return nil, fmt.Errorf("the database does not answer: %w", err)
+		}
+		fmt.Fprintln(os.Stderr, "api: waiting for the database")
+		time.Sleep(2 * time.Second)
+	}
+}
+
+// healthcheck asks this server's /readyz.
+func healthcheck() int {
+	addr := os.Getenv("ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:8080"
+	}
+	if strings.HasPrefix(addr, ":") || strings.HasPrefix(addr, "0.0.0.0:") {
+		addr = "127.0.0.1:" + addr[strings.LastIndex(addr, ":")+1:]
+	}
+	client := http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("http://" + addr + "/readyz")
+	if err != nil {
+		return 1
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
 }
 
 // runCleanup deletes ended records now and then every hour until ctx ends.

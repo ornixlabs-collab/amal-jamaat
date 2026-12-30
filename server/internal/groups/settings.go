@@ -64,12 +64,18 @@ type Notice struct {
 
 // Settings returns the current settings.
 func (s *Service) Settings(ctx context.Context) (Settings, error) {
+	if st, ok := s.cache.getSettings(time.Now()); ok {
+		return st, nil
+	}
 	var st Settings
 	err := s.pool.QueryRow(ctx, `
 		SELECT signup_mode, top_level_creators, reminder_limit, report_keep_days,
 		       deputy_everyday, deputy_groups, deputy_admins
 		FROM server_settings WHERE id = 1`).Scan(&st.SignupMode, &st.TopLevelCreators, &st.ReminderLimit,
 		&st.ReportKeepDays, &st.DeputyEveryday, &st.DeputyGroups, &st.DeputyAdmins)
+	if err == nil {
+		s.cache.putSettings(st, time.Now())
+	}
 	return st, err
 }
 
@@ -122,6 +128,7 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID string, cur Settin
 	if len(diff) == 0 {
 		return nil
 	}
+	defer s.cache.forget()
 	return s.inTx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
 			UPDATE server_settings SET signup_mode = $1, top_level_creators = $2, reminder_limit = $3,
