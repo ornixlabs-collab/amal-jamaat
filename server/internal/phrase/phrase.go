@@ -53,6 +53,11 @@ func PublicKey(words []string) (ed25519.PublicKey, error) {
 	return ed25519.NewKeyFromSeed(seed[:32]).Public().(ed25519.PublicKey), nil
 }
 
+// Seed is the 64-byte BIP-39 seed of the words, with no passphrase.
+func Seed(words []string) ([]byte, error) {
+	return seedWith(words, "")
+}
+
 func seedWith(words []string, passphrase string) ([]byte, error) {
 	return pbkdf2.Key(sha512.New, strings.Join(words, " "), []byte("mnemonic"+passphrase), 2048, 64)
 }

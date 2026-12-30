@@ -1,0 +1,11 @@
+# Local end-to-end run: the same stack on localhost, with Caddy's own
+# internal certificate authority instead of Let's Encrypt. Used by e2e.sh.
+services:
+  api:
+    image: amal-jamaat:e2e
+  caddy:
+    ports: !override
+      - "127.0.0.1:18443:443"
+    volumes: !override
+      - ./Caddyfile.e2e:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
