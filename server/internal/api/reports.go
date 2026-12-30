@@ -43,11 +43,13 @@ type itemBody struct {
 	Schedule string `json:"schedule"`
 	Days     []int  `json:"days"`
 	Required bool   `json:"required"`
+	Key      string `json:"key"`
+	Category string `json:"category"`
 }
 
 func (b itemBody) item() reports.Item {
 	return reports.Item{ID: b.ID, Name: b.Name, Kind: rules.Kind(b.Kind), Target: b.Target,
-		Schedule: rules.Schedule(b.Schedule), Days: b.Days, Required: b.Required}
+		Schedule: rules.Schedule(b.Schedule), Days: b.Days, Required: b.Required, Key: b.Key, Category: b.Category}
 }
 
 func itemJSON(it reports.Item) map[string]any {
@@ -56,7 +58,7 @@ func itemJSON(it reports.Item) map[string]any {
 		days = []int{}
 	}
 	return map[string]any{"id": it.ID, "name": it.Name, "kind": string(it.Kind), "target": it.Target,
-		"schedule": string(it.Schedule), "days": days, "required": it.Required}
+		"schedule": string(it.Schedule), "days": days, "required": it.Required, "key": it.Key, "category": it.Category}
 }
 
 func (h *handlers) myItems(w http.ResponseWriter, r *http.Request) {

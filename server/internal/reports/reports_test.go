@@ -354,3 +354,35 @@ func TestGroupReportLeavesOutRemovedItems(t *testing.T) {
 		}
 	}
 }
+
+func TestGroupItemsCarryAStandardKeyAndCategory(t *testing.T) {
+	w := newWorld(t)
+	f := w.f
+
+	it := check(f.svc.PutGroupItem(f.ctx, "yusuf", w.masjid.ID, Item{Name: "Fajr in jamaat", Kind: rules.Check, Schedule: rules.Daily, Key: "fajr", Category: "fard_salah"}))(t)
+	plain := check(f.svc.PutGroupItem(f.ctx, "yusuf", w.masjid.ID, Item{Name: "Visit a sick brother", Kind: rules.Check, Schedule: rules.Weekly}))(t)
+
+	if it.Key != "fajr" || it.Category != "fard_salah" {
+		t.Errorf("item = %+v", it)
+	}
+	if plain.Key != "" || plain.Category != "tazkiyah" {
+		t.Errorf("an item with no key or category = %+v, want no key and tazkiyah", plain)
+	}
+	ch := check(f.svc.Changes(f.ctx, "ali", time.Time{}))(t)
+	found := false
+	for _, c := range ch.Items {
+		if c.ID == it.ID {
+			found = c.Key == "fajr" && c.Category == "fard_salah"
+		}
+	}
+	if !found {
+		t.Errorf("changes lost the key or category: %+v", ch.Items)
+	}
+	for _, bad := range []Item{
+		{Name: "x", Kind: rules.Check, Schedule: rules.Daily, Key: "Fajr!"},
+		{Name: "x", Kind: rules.Check, Schedule: rules.Daily, Category: "sports"},
+	} {
+		_, err := f.svc.PutGroupItem(f.ctx, "yusuf", w.masjid.ID, bad)
+		wantErr(t, err, ErrInvalid)
+	}
+}

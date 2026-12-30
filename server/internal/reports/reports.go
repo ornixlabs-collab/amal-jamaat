@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -51,6 +52,8 @@ type Item struct {
 	Days     []int
 	Required bool
 	Deleted  bool
+	Key      string // one of the app's standard amal, or ""
+	Category string
 }
 
 // Log is one change from a phone.
@@ -124,8 +127,19 @@ func validItemID(id string) bool {
 }
 
 // clean checks an item and returns it tidied.
+// Categories are the app's amal sections; an item without one goes to tazkiyah.
+var categories = []string{"fard_salah", "jumuah", "sunnah_salah", "quran", "dhikr", "ilm_huquq", "tazkiyah"}
+
+var validKey = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
+
 func clean(it Item) (Item, error) {
 	it.Name = strings.TrimSpace(it.Name)
+	if it.Category == "" {
+		it.Category = "tazkiyah"
+	}
+	if !slices.Contains(categories, it.Category) || (it.Key != "" && !validKey.MatchString(it.Key)) {
+		return it, ErrInvalid
+	}
 	if n := utf8.RuneCountInString(it.Name); n == 0 || n > maxItemName {
 		return it, ErrInvalid
 	}

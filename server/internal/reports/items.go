@@ -6,7 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const itemColumns = `i.id, i.name, i.kind, i.target, i.schedule, i.days, i.required`
+const itemColumns = `i.id, i.name, i.kind, i.target, i.schedule, i.days, i.required, coalesce(i.key, ''), i.category`
 
 // visibleItems: own items, and the lists of every group the account is in
 // and of every group above those.
@@ -36,13 +36,13 @@ func (s *Service) PutGroupItem(ctx context.Context, actorID, groupID string, it 
 		return Item{}, ErrInvalid
 	}
 	tag, err := s.pool.Exec(ctx, `
-		INSERT INTO amal_items (id, group_id, name, kind, target, schedule, days, required, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO amal_items (id, group_id, name, kind, target, schedule, days, required, key, category, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, nullif($9, ''), $10, $11)
 		ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, kind = EXCLUDED.kind, target = EXCLUDED.target,
 			schedule = EXCLUDED.schedule, days = EXCLUDED.days, required = EXCLUDED.required,
-			deleted = false, updated_at = EXCLUDED.updated_at
+			key = EXCLUDED.key, category = EXCLUDED.category, deleted = false, updated_at = EXCLUDED.updated_at
 		WHERE amal_items.group_id = EXCLUDED.group_id`,
-		it.ID, groupID, it.Name, string(it.Kind), it.Target, string(it.Schedule), it.Days, it.Required, s.now())
+		it.ID, groupID, it.Name, string(it.Kind), it.Target, string(it.Schedule), it.Days, it.Required, it.Key, it.Category, s.now())
 	if err == nil && tag.RowsAffected() == 0 {
 		return Item{}, ErrForbidden
 	}
@@ -70,14 +70,15 @@ func (s *Service) PutOwnItem(ctx context.Context, accountID string, it Item) (It
 	if !validItemID(it.ID) {
 		return Item{}, ErrInvalid
 	}
-	it.Required = false
+	it.Required, it.Key = false, "" // own items are the member's own, never a standard amal
 	tag, err := s.pool.Exec(ctx, `
-		INSERT INTO amal_items (id, account_id, name, kind, target, schedule, days, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO amal_items (id, account_id, name, kind, target, schedule, days, category, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, kind = EXCLUDED.kind, target = EXCLUDED.target,
-			schedule = EXCLUDED.schedule, days = EXCLUDED.days, deleted = false, updated_at = EXCLUDED.updated_at
+			schedule = EXCLUDED.schedule, days = EXCLUDED.days, category = EXCLUDED.category,
+			deleted = false, updated_at = EXCLUDED.updated_at
 		WHERE amal_items.account_id = EXCLUDED.account_id`,
-		it.ID, accountID, it.Name, string(it.Kind), it.Target, string(it.Schedule), it.Days, s.now())
+		it.ID, accountID, it.Name, string(it.Kind), it.Target, string(it.Schedule), it.Days, it.Category, s.now())
 	if err == nil && tag.RowsAffected() == 0 {
 		return Item{}, ErrForbidden
 	}
@@ -96,7 +97,7 @@ func (s *Service) ItemsFor(ctx context.Context, accountID string) ([]Item, error
 func scanItem(r pgx.CollectableRow) (Item, error) {
 	var it Item
 	var kind, schedule string
-	err := r.Scan(&it.ID, &it.Name, &kind, &it.Target, &schedule, &it.Days, &it.Required)
+	err := r.Scan(&it.ID, &it.Name, &kind, &it.Target, &schedule, &it.Days, &it.Required, &it.Key, &it.Category)
 	it.Kind, it.Schedule = rulesKind(kind), rulesSchedule(schedule)
 	return it, err
 }
