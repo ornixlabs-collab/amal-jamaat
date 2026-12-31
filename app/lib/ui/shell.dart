@@ -55,29 +55,31 @@ class _ShellState extends State<Shell> {
       body: Loader<Me>(
         load: _panel.me,
         builder: (context, me, reload) {
-          return Row(children: [
-            _Sidebar(
-              me: me,
-              section: _section,
-              onSelect: (s) => setState(() => _section = s),
-              onSignOut: _confirmSignOut,
-              onToggleLocale: widget.onToggleLocale,
-            ),
-            Expanded(child: me.isStaff ? _page(me) : _NotStaff()),
-          ]);
+          return Row(
+            children: [
+              _Sidebar(
+                me: me,
+                section: _section,
+                onSelect: (s) => setState(() => _section = s),
+                onSignOut: _confirmSignOut,
+                onToggleLocale: widget.onToggleLocale,
+              ),
+              Expanded(child: me.isStaff ? _page(me) : _NotStaff()),
+            ],
+          );
         },
       ),
     );
   }
 
   Widget _page(Me me) => switch (_section) {
-        Section.overview => OverviewPage(panel: _panel, key: const ValueKey('overview')),
-        Section.tree => TreePage(panel: _panel, me: me, key: const ValueKey('tree')),
-        Section.reports => ReportsPage(panel: _panel, key: const ValueKey('reports')),
-        Section.people => PeoplePage(panel: _panel, me: me, key: const ValueKey('people')),
-        Section.ecosystem => EcosystemPage(panel: _panel, me: me, key: const ValueKey('ecosystem')),
-        Section.audit => AuditPage(panel: _panel, me: me, key: const ValueKey('audit')),
-      };
+    Section.overview => OverviewPage(panel: _panel, key: const ValueKey('overview')),
+    Section.tree => TreePage(panel: _panel, me: me, key: const ValueKey('tree')),
+    Section.reports => ReportsPage(panel: _panel, key: const ValueKey('reports')),
+    Section.people => PeoplePage(panel: _panel, me: me, key: const ValueKey('people')),
+    Section.ecosystem => EcosystemPage(panel: _panel, me: me, key: const ValueKey('ecosystem')),
+    Section.audit => AuditPage(panel: _panel, me: me, key: const ValueKey('audit')),
+  };
 }
 
 class _Sidebar extends StatelessWidget {
@@ -104,40 +106,68 @@ class _Sidebar extends StatelessWidget {
     final role = me.isOwner ? t.roleOwner : (me.isStaff ? t.roleDeputy : t.roleMember);
     return Container(
       width: 232,
-      decoration: BoxDecoration(color: p.side, border: Border(right: BorderSide(color: p.line))),
+      decoration: BoxDecoration(
+        color: p.side,
+        border: Border(right: BorderSide(color: p.line)),
+      ),
       padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t.appName, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.text, height: 1.2)),
-            Text(t.panelName, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: p.accent)),
-          ]),
-        ),
-        if (me.isStaff)
-          for (final (s, icon, label) in items) _NavItem(icon: icon, label: label, selected: s == section, onTap: () => onSelect(s)),
-        const Spacer(),
-        TextButton(
-          onPressed: onToggleLocale,
-          style: TextButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 10)),
-          child: Text(t.language, style: TextStyle(color: p.muted, fontSize: 14)),
-        ),
-        Divider(color: p.line),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 0, 0),
-          child: Row(children: [
-            CircleAvatar(radius: 17, backgroundColor: p.tile, child: Icon(Icons.person_outline, size: 18, color: p.accent)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(role, style: TextStyle(fontSize: 14, color: p.text)),
-                SelectableText(shortId(me.accountId), style: TextStyle(fontSize: 12.5, color: p.muted)),
-              ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.appName,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.text, height: 1.2),
+                ),
+                Text(
+                  t.panelName,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: p.accent),
+                ),
+              ],
             ),
-            IconButton(onPressed: onSignOut, tooltip: t.signOut, icon: Icon(Icons.logout, size: 18, color: p.muted)),
-          ]),
-        ),
-      ]),
+          ),
+          if (me.isStaff)
+            for (final (s, icon, label) in items) _NavItem(icon: icon, label: label, selected: s == section, onTap: () => onSelect(s)),
+          const Spacer(),
+          TextButton(
+            onPressed: onToggleLocale,
+            style: TextButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 10)),
+            child: Text(t.language, style: TextStyle(color: p.muted, fontSize: 14)),
+          ),
+          Divider(color: p.line),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 0, 0),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: p.tile,
+                  child: Icon(Icons.person_outline, size: 18, color: p.accent),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(role, style: TextStyle(fontSize: 14, color: p.text)),
+                      SelectableText(shortId(me.accountId), style: TextStyle(fontSize: 12.5, color: p.muted)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: onSignOut,
+                  tooltip: t.signOut,
+                  icon: Icon(Icons.logout, size: 18, color: p.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -163,14 +193,18 @@ class _NavItem extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            child: Row(children: [
-              Icon(icon, size: 18, color: selected ? p.accent : p.muted),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(label,
-                    style: TextStyle(fontSize: 14.5, color: selected ? p.text : p.muted, fontWeight: selected ? FontWeight.w500 : FontWeight.w400)),
-              ),
-            ]),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: selected ? p.accent : p.muted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 14.5, color: selected ? p.text : p.muted, fontWeight: selected ? FontWeight.w500 : FontWeight.w400),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -186,13 +220,24 @@ class _NotStaff extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.lock_outline, size: 40, color: p.accent),
-          const SizedBox(height: 14),
-          Text(t.notStaffTitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text)),
-          const SizedBox(height: 8),
-          Text(t.notStaffBody, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: p.muted, height: 1.5)),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lock_outline, size: 40, color: p.accent),
+            const SizedBox(height: 14),
+            Text(
+              t.notStaffTitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              t.notStaffBody,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, color: p.muted, height: 1.5),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -206,4 +251,3 @@ String shortId(String id) => id.length <= 8 ? id : id.substring(0, 8);
   final today = DateUtils.dateOnly(now ?? DateTime.now());
   return (from: today.subtract(Duration(days: days - 1)), to: today);
 }
-

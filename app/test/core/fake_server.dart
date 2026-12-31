@@ -46,8 +46,13 @@ class FakeServer {
       http.Response(jsonEncode({'data': data, 'error': null}), 200, headers: {'content-type': 'application/json'});
 
   static http.Response _err(int status, String code) => http.Response(
-      jsonEncode({'data': null, 'error': {'code': code, 'message': code}}), status,
-      headers: {'content-type': 'application/json'});
+    jsonEncode({
+      'data': null,
+      'error': {'code': code, 'message': code},
+    }),
+    status,
+    headers: {'content-type': 'application/json'},
+  );
 }
 
 class ApiFail {

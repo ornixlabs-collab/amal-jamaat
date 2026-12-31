@@ -100,12 +100,22 @@ ThemeData buildTheme(Palette p, Brightness brightness) {
       filled: true,
       fillColor: p.raised,
       border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: p.accent, width: 2)),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: p.accent, width: 2),
+      ),
       labelStyle: TextStyle(color: p.muted),
       hintStyle: TextStyle(color: p.muted),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: p.card, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: p.text, contentTextStyle: TextStyle(color: p.page, fontFamily: 'Anek')),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: p.text,
+      contentTextStyle: TextStyle(color: p.page, fontFamily: 'Anek'),
+    ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.card),

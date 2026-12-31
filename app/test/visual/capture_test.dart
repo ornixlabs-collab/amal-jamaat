@@ -51,23 +51,47 @@ void main() {
         server.routes[e.key] = e.value;
       }
       server.routes['GET /v1/settings'] = (r) => {
-            'signup_mode': 'invite', 'top_level_creators': 'owners', 'reminder_limit': 5, 'report_keep_days': 365,
-            'deputy_everyday': true, 'deputy_groups': true, 'deputy_admins': false,
-          };
+        'signup_mode': 'invite',
+        'top_level_creators': 'owners',
+        'reminder_limit': 5,
+        'report_keep_days': 365,
+        'deputy_everyday': true,
+        'deputy_groups': true,
+        'deputy_admins': false,
+      };
       server.routes['GET /v1/notices'] = (r) => {
-            'notices': [
-              {'id': 'n1', 'title': 'Ramadan timetable', 'body': 'Taraweeh starts at 8:15 pm.', 'until': '2027-01-07T00:00:00Z'},
-            ],
-          };
+        'notices': [
+          {'id': 'n1', 'title': 'Ramadan timetable', 'body': 'Taraweeh starts at 8:15 pm.', 'until': '2027-01-07T00:00:00Z'},
+        ],
+      };
       final store = MemoryKeyStore()..values[JamaatApp.localeKey] = dark ? 'bn' : 'en';
-      await tester.pumpWidget(RepaintBoundary(key: const ValueKey('cap'), child: JamaatApp(session: Session(store: store, client: server.client), store: store)));
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const ValueKey('cap'),
+          child: JamaatApp(
+            session: Session(store: store, client: server.client),
+            store: store,
+          ),
+        ),
+      );
       final suffix = dark ? 'dark-bn' : 'light-en';
       await shot(tester, '0-signin-$suffix');
       store.values[Session.phraseKey] = words;
       store.values[Session.serverKey] = 'https://jamaat.example.org';
-      await tester.pumpWidget(RepaintBoundary(key: const ValueKey('cap'), child: JamaatApp(key: UniqueKey(), session: Session(store: store, client: server.client), store: store)));
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const ValueKey('cap'),
+          child: JamaatApp(
+            key: UniqueKey(),
+            session: Session(store: store, client: server.client),
+            store: store,
+          ),
+        ),
+      );
       await shot(tester, '1-overview-$suffix');
-      final labels = dark ? ['জামাতের গাছ', 'রিপোর্ট', 'মানুষ ও দায়িত্ব', 'ইকোসিস্টেম', 'নিরাপত্তা ও হিসাব'] : ['Group tree', 'Reports', 'People and roles', 'Ecosystem', 'Safety and audit'];
+      final labels = dark
+          ? ['জামাতের গাছ', 'রিপোর্ট', 'মানুষ ও দায়িত্ব', 'ইকোসিস্টেম', 'নিরাপত্তা ও হিসাব']
+          : ['Group tree', 'Reports', 'People and roles', 'Ecosystem', 'Safety and audit'];
       for (var i = 0; i < labels.length; i++) {
         await tester.tap(find.text(labels[i]).first);
         await tester.pumpAndSettle();

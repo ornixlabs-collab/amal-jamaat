@@ -82,10 +82,11 @@ class RecoveryPhrase {
 
   /// The 64-byte BIP-39 seed.
   Future<List<int>> seed({String passphrase = ''}) async {
-    final key = await Pbkdf2(macAlgorithm: Hmac.sha512(), iterations: 2048, bits: 512).deriveKey(
-      secretKey: SecretKey(utf8.encode(words.join(' '))),
-      nonce: utf8.encode('mnemonic$passphrase'),
-    );
+    final key = await Pbkdf2(
+      macAlgorithm: Hmac.sha512(),
+      iterations: 2048,
+      bits: 512,
+    ).deriveKey(secretKey: SecretKey(utf8.encode(words.join(' '))), nonce: utf8.encode('mnemonic$passphrase'));
     return key.extractBytes();
   }
 

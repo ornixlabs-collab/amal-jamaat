@@ -76,26 +76,28 @@ class Session {
   }
 
   JamaatApi _newApi() => JamaatApi(
-        baseUrl: _server!,
-        client: _client,
-        token: ({bool fresh = false}) async {
-          if (fresh || _token == null) {
-            await _signIn();
-          }
-          return _token!;
-        },
-      );
+    baseUrl: _server!,
+    client: _client,
+    token: ({bool fresh = false}) async {
+      if (fresh || _token == null) {
+        await _signIn();
+      }
+      return _token!;
+    },
+  );
 
   Future<void> _signIn() async {
     final key = await _phrase!.keyPair();
     final ch = (await JamaatApi.send(_client, 'POST', Uri.parse('$_server/v1/auth/challenge'))).unwrap() as Map<String, dynamic>;
     final sig = await key.signChallenge(base64.decode(ch['nonce'] as String));
-    final res = (await JamaatApi.send(_client, 'POST', Uri.parse('$_server/v1/auth/sign-in'), body: {
-      'public_key': base64.encode(await key.publicKey()),
-      'challenge_id': ch['id'],
-      'signature': base64.encode(sig),
-    }))
-        .unwrap() as Map<String, dynamic>;
+    final res =
+        (await JamaatApi.send(
+              _client,
+              'POST',
+              Uri.parse('$_server/v1/auth/sign-in'),
+              body: {'public_key': base64.encode(await key.publicKey()), 'challenge_id': ch['id'], 'signature': base64.encode(sig)},
+            )).unwrap()
+            as Map<String, dynamic>;
     _token = res['token'] as String;
     accountId = res['account_id'] as String;
   }

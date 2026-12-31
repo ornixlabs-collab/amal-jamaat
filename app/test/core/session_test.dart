@@ -30,20 +30,27 @@ void main() {
 
   test('a refused sign-in keeps nothing', () async {
     server.acceptedKey = 'someone-else';
-    await expectLater(session.restore('https://jamaat.example.org', RecoveryPhrase.parse(words)),
-        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'invite_required')));
+    await expectLater(
+      session.restore('https://jamaat.example.org', RecoveryPhrase.parse(words)),
+      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'invite_required')),
+    );
     expect(store.values, isEmpty);
   });
 
   test('only https addresses are allowed, but localhost for testing', () async {
-    await expectLater(session.restore('http://jamaat.example.org', RecoveryPhrase.parse(words)),
-        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'bad_address')));
+    await expectLater(
+      session.restore('http://jamaat.example.org', RecoveryPhrase.parse(words)),
+      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'bad_address')),
+    );
     await session.restore('http://localhost:8080', RecoveryPhrase.parse(words));
     expect(session.isSignedIn, isTrue);
   });
 
   test('requests carry the token and unwrap the envelope', () async {
-    server.routes['GET /v1/me'] = (r) => {'account_id': 'acc-owner', 'platform_roles': ['owner']};
+    server.routes['GET /v1/me'] = (r) => {
+      'account_id': 'acc-owner',
+      'platform_roles': ['owner'],
+    };
     await session.restore('https://jamaat.example.org', RecoveryPhrase.parse(words));
 
     final me = await session.api.get('/v1/me') as Map<String, dynamic>;
@@ -66,8 +73,10 @@ void main() {
     server.routes['DELETE /v1/groups/g1'] = (r) => const ApiFail(403, 'forbidden');
     await session.restore('https://jamaat.example.org', RecoveryPhrase.parse(words));
 
-    await expectLater(session.api.delete('/v1/groups/g1'),
-        throwsA(isA<ApiException>().having((e) => e.status, 'status', 403).having((e) => e.code, 'code', 'forbidden')));
+    await expectLater(
+      session.api.delete('/v1/groups/g1'),
+      throwsA(isA<ApiException>().having((e) => e.status, 'status', 403).having((e) => e.code, 'code', 'forbidden')),
+    );
   });
 
   test('a stored account loads on start; signing out forgets it', () async {
@@ -83,7 +92,9 @@ void main() {
 
   test('no internet comes back as an offline error', () async {
     final s = Session(store: store, client: FailingClient());
-    await expectLater(s.restore('https://jamaat.example.org', RecoveryPhrase.parse(words)),
-        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'offline')));
+    await expectLater(
+      s.restore('https://jamaat.example.org', RecoveryPhrase.parse(words)),
+      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'offline')),
+    );
   });
 }
