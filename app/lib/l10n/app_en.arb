@@ -1,0 +1,226 @@
+{
+  "@@locale": "en",
+  "appName": "Amal Muhasabah",
+  "panelName": "Control panel",
+  "signInTitle": "Bring your account to this computer",
+  "signInBody": "Type the 12 words you wrote down when you joined, with spaces between them. They stay in this computer's keychain and are never sent.",
+  "serverAddress": "Server address",
+  "serverHint": "https://jamaat.example.org",
+  "words": "12 words",
+  "signIn": "Sign in",
+  "linkLater": "Linking with your phone by a QR code comes in a later version.",
+  "errCount": "Type exactly 12 words.",
+  "errWord": "\"{word}\" is not one of the words. Check its spelling.",
+  "errChecksum": "The words don't match. Check each word again.",
+  "errAddress": "Use the server's https address.",
+  "errNoAccount": "This server has no account for these words.",
+  "errOffline": "No internet connection. Try again when you're connected.",
+  "errForbidden": "You don't have permission for this.",
+  "errLastOwner": "The platform must keep at least one Owner.",
+  "errNotFound": "Not found. It may have been removed.",
+  "errInvalid": "A value is missing or too long.",
+  "errRateLimited": "Too many tries. Try again in a minute.",
+  "errOther": "Something went wrong. Try again in a moment.",
+  "retry": "Try again",
+  "cancel": "Cancel",
+  "save": "Save",
+  "saved": "Saved",
+  "navOverview": "Overview",
+  "navTree": "Group tree",
+  "navReports": "Reports",
+  "navPeople": "People and roles",
+  "navEcosystem": "Ecosystem",
+  "navAudit": "Safety and audit",
+  "signOut": "Sign out of this computer",
+  "signOutBody": "Your words are removed from this computer. Your account and groups stay; sign in again with the 12 words.",
+  "roleOwner": "Owner",
+  "roleDeputy": "Deputy",
+  "roleMember": "Member",
+  "notStaffTitle": "The control panel is for Owners and Deputies",
+  "notStaffBody": "Your account holds neither role on this server. Use the phone app for your groups.",
+  "statGroups": "Groups",
+  "statMembers": "Memberships",
+  "statPaused": "Paused",
+  "statStaff": "Owners and Deputies",
+  "overviewWeek": "Last 7 days, whole platform",
+  "overviewTopGroups": "Main groups this week",
+  "noActivity": "No amal to count yet",
+  "recentChanges": "Recent changes",
+  "noGroups": "No groups yet. Open the first one to start inviting people.",
+  "newGroup": "New group",
+  "subGroup": "New sub-group",
+  "groupName": "Group name",
+  "create": "Create",
+  "nameNeeded": "Type a name.",
+  "membersCount": "{count, plural, =0{No members} =1{1 member} other{{count} members}}",
+  "paused": "Paused",
+  "pause": "Pause",
+  "resume": "Resume",
+  "invite": "Invite code",
+  "inviteUses": "How many people",
+  "inviteDays": "Valid for days",
+  "inviteMake": "Make code",
+  "inviteReady": "Up to {uses} people, until {day}",
+  "copy": "Copy",
+  "copied": "Copied",
+  "disband": "Delete group",
+  "disbandTitle": "Delete \"{name}\"?",
+  "disbandBody": "The group, its sub-groups, their amal lists and invites are deleted. Members keep their own amal on their phones. This can't be undone.",
+  "disbandType": "Type the group's name to confirm",
+  "selectGroup": "Choose a group on the left.",
+  "periodDay": "Today",
+  "periodWeek": "7 days",
+  "periodMonth": "30 days",
+  "wholeGroup": "Whole group",
+  "subGroups": "Sub-groups",
+  "members": "Members",
+  "orderHint": "Lowest first, so they can be encouraged.",
+  "noMembers": "No members in this group yet.",
+  "daysActive": "{count, plural, =1{active 1 day} other{active {count} days}}",
+  "scoresOnly": "Scores only. Opening one person's day is done on the phone and is shown to them.",
+  "peopleBody": "Owners run everything. Deputies help with what the Owners allow in Ecosystem.",
+  "you": "You",
+  "noName": "No group name",
+  "givenOn": "Since {day}",
+  "giveRole": "Give a role",
+  "accountId": "Account code",
+  "accountIdHint": "Copy a person's code from their row in Reports.",
+  "give": "Give",
+  "removeRole": "Remove",
+  "removeRoleTitle": "Remove {name} as {role}?",
+  "ownersOnly": "Only Owners give or remove roles.",
+  "joining": "How new people join",
+  "signupInvite": "Invite only",
+  "signupPublic": "Open to all",
+  "signupInviteHint": "Nobody can open an account without an invite code.",
+  "signupPublicHint": "Anyone can open an account, but reaches no group without an invite.",
+  "creators": "Who opens new main groups",
+  "creatorsOwners": "Owners only",
+  "creatorsStaff": "Owners and Deputies",
+  "deputies": "What Deputies may do",
+  "deputyEveryday": "Settings and notices",
+  "deputyGroups": "Open, move and pause groups",
+  "deputyAdmins": "Make admins",
+  "keepReports": "Keep day reports",
+  "keepForever": "Always",
+  "keepDays": "{count} days",
+  "keepHint": "Older ticks and view logs are deleted every hour.",
+  "notices": "Notices",
+  "newNotice": "New notice",
+  "noticeTitle": "Title",
+  "noticeBody": "Details (optional)",
+  "noticeHint": "Shows in everyone's Jamaat tab for 7 days.",
+  "post": "Post",
+  "noNotices": "No notices right now.",
+  "noticeUntil": "Until {day}",
+  "auditBody": "Every role change and settings change, newest first. Accounts show by code: names live only inside groups.",
+  "noLog": "No changes yet.",
+  "actionBootstrap": "became the first Owner",
+  "actionGrant": "gave {role} to {target}",
+  "actionRevoke": "removed {role} from {target}",
+  "actionSettings": "changed settings: {detail}",
+  "system": "The server",
+  "deleted": "Deleted account",
+  "language": "বাংলা",
+  "refresh": "Refresh",
+  "@membersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "@daysActive": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "@keepDays": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "@inviteReady": {
+    "placeholders": {
+      "uses": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "@errWord": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "@disbandTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@givenOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "@removeRoleTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "@noticeUntil": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "@actionGrant": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "@actionRevoke": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "@actionSettings": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  }
+}

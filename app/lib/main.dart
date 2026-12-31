@@ -1,16 +1,15 @@
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import 'core/key_store.dart';
+import 'core/session.dart';
+import 'ui/app.dart';
+
+/// The server address filled in on first start, set at build time:
+/// flutter build linux --dart-define=JAMAAT_URL=https://jamaat.example.org
+const defaultServer = String.fromEnvironment('JAMAAT_URL');
+
 void main() {
-  runApp(const MainApp());
-}
-
-class MainApp extends StatelessWidget {
-  const MainApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(body: Center(child: Text('Hello World!'))),
-    );
-  }
+  const store = SystemKeyStore();
+  runApp(JamaatApp(session: Session(store: store, client: http.Client()), store: store, defaultServer: defaultServer));
 }

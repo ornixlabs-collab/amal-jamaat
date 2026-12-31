@@ -9,9 +9,7 @@ import 'phrase.dart';
 /// The signed-in account on this computer: its words in the keychain, the
 /// server's address and the current token.
 class Session {
-  Session({required KeyStore store, required http.Client client})
-      : _store = store,
-        _client = client;
+  Session({required this._store, required this._client});
 
   static const phraseKey = 'jamaat.phrase';
   static const serverKey = 'jamaat.server';

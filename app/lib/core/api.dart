@@ -21,9 +21,7 @@ typedef TokenSource = Future<String> Function({bool fresh});
 /// Calls the Jamaat server: adds the token, unwraps {data, error}, and signs
 /// in again once when the token has expired.
 class JamaatApi {
-  JamaatApi({required this.baseUrl, required http.Client client, required TokenSource token})
-      : _client = client,
-        _token = token;
+  JamaatApi({required this.baseUrl, required this._client, required this._token});
 
   final String baseUrl;
   final http.Client _client;
