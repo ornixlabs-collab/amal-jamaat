@@ -832,6 +832,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh'**
   String get refresh;
+
+  /// No description provided for @noKeychainTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No keychain found'**
+  String get noKeychainTitle;
+
+  /// No description provided for @noKeychainBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Amal Muhasabah keeps your 12 words in the system keychain, and none is running. On Linux, install and start GNOME Keyring or KWallet, then open the app again.'**
+  String get noKeychainBody;
 }
 
 class _AppLocalizationsDelegate

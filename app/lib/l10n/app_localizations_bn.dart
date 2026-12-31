@@ -437,4 +437,11 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get refresh => 'আবার আনুন';
+
+  @override
+  String get noKeychainTitle => 'কোনো কি-চেইন পাওয়া যায়নি';
+
+  @override
+  String get noKeychainBody =>
+      'আমল মুহাসাবাহ আপনার ১২টি শব্দ সিস্টেমের কি-চেইনে রাখে, কিন্তু কোনোটি চালু নেই। লিনাক্সে GNOME Keyring বা KWallet ইনস্টল করে চালু করুন, তারপর অ্যাপটি আবার খুলুন।';
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:amal_jamaat/core/key_store.dart';
 import 'package:amal_jamaat/core/session.dart';
 import 'package:amal_jamaat/ui/app.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +58,7 @@ Future<(FakeServer, MemoryKeyStore)> pumpApp(WidgetTester tester, {bool signedIn
 }
 
 void main() {
+  noKeychainTests();
   testWidgets('sign-in explains a typo and keeps nothing', (tester) async {
     final (_, store) = await pumpApp(tester, signedIn: false);
     await tester.enterText(find.byType(TextField).at(0), 'https://jamaat.example.org');
@@ -159,5 +161,19 @@ void main() {
 
     expect(find.text('ABCDE-FGHIJ'), findsOneWidget);
     expect(jsonDecode(server.requests.last.body), {'uses': 10, 'ttl_hours': 168});
+  });
+}
+
+class _NoKeychainStore extends MemoryKeyStore {
+  @override
+  Future<String?> read(String key) => throw const KeyStoreUnavailable();
+}
+
+void noKeychainTests() {
+  testWidgets('with no keychain the app explains, and does not crash', (tester) async {
+    final store = _NoKeychainStore();
+    await tester.pumpWidget(JamaatApp(session: Session(store: store, client: FakeServer().client), store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('কোনো কি-চেইন পাওয়া যায়নি'), findsOneWidget);
   });
 }

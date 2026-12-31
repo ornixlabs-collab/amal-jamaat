@@ -36,11 +36,11 @@ class PageHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: p.text, height: 1.2)),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 4),
-                  Text(subtitle!, style: TextStyle(fontSize: 14, color: p.muted)),
-                ],
+                Text(
+                  title,
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: p.text, height: 1.2),
+                ),
+                if (subtitle != null) ...[const SizedBox(height: 4), Text(subtitle!, style: TextStyle(fontSize: 14, color: p.muted))],
               ],
             ),
           ),
@@ -62,22 +62,36 @@ class PanelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return Container(
-      decoration: BoxDecoration(color: p.card, border: Border.all(color: p.line), borderRadius: BorderRadius.circular(16)),
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (title != null) ...[
-            Row(children: [
-              Expanded(child: Text(title!, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text))),
-              ?trailing,
-            ]),
-            const SizedBox(height: 10),
+    return Material(
+      color: p.card,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: p.line),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (title != null) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title!,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text),
+                    ),
+                  ),
+                  ?trailing,
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+            child,
           ],
-          child,
-        ],
+        ),
       ),
     );
   }
@@ -94,12 +108,33 @@ class StatTile extends StatelessWidget {
     final p = Palette.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(color: p.card, border: Border.all(color: p.line), borderRadius: BorderRadius.circular(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(value, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, color: p.text, height: 1.1, fontFeatures: const [FontFeature.tabularFigures()])),
-        const SizedBox(height: 2),
-        Text(label, style: TextStyle(fontSize: 13.5, color: p.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
-      ]),
+      decoration: BoxDecoration(
+        color: p.card,
+        border: Border.all(color: p.line),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w600,
+              color: p.text,
+              height: 1.1,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(fontSize: 13.5, color: p.muted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -119,10 +154,15 @@ class ScoreBar extends StatelessWidget {
       height: 6,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(3),
-        child: Stack(children: [
-          Positioned.fill(child: ColoredBox(color: p.raised)),
-          FractionallySizedBox(widthFactor: (percent ?? 0) / 100, child: ColoredBox(color: p.accent)),
-        ]),
+        child: Stack(
+          children: [
+            Positioned.fill(child: ColoredBox(color: p.raised)),
+            FractionallySizedBox(
+              widthFactor: (percent ?? 0) / 100,
+              child: ColoredBox(color: p.accent),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -152,15 +192,24 @@ class _LoaderState<T> extends State<Loader<T>> {
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(errorText(context, snap.error!), style: TextStyle(color: p.muted, fontSize: 15), textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              OutlinedButton(onPressed: _reload, child: Text(AppLocalizations.of(context).retry)),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  errorText(context, snap.error!),
+                  style: TextStyle(color: p.muted, fontSize: 15),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(onPressed: _reload, child: Text(AppLocalizations.of(context).retry)),
+              ],
+            ),
           );
         }
         if (!snap.hasData) {
-          return Center(child: SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: p.accent)));
+          return Center(
+            child: SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: p.accent)),
+          );
         }
         return widget.builder(context, snap.data as T, _reload);
       },
@@ -176,9 +225,9 @@ class EmptyNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(text, style: TextStyle(color: Palette.of(context).muted, fontSize: 14.5)),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Text(text, style: TextStyle(color: Palette.of(context).muted, fontSize: 14.5)),
+  );
 }
 
 /// Runs an action, shows its error, and tells the caller whether it worked.

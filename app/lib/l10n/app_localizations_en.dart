@@ -444,4 +444,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refresh => 'Refresh';
+
+  @override
+  String get noKeychainTitle => 'No keychain found';
+
+  @override
+  String get noKeychainBody =>
+      'Amal Muhasabah keeps your 12 words in the system keychain, and none is running. On Linux, install and start GNOME Keyring or KWallet, then open the app again.';
 }

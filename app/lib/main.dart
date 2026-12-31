@@ -10,6 +10,6 @@ import 'ui/app.dart';
 const defaultServer = String.fromEnvironment('JAMAAT_URL');
 
 void main() {
-  const store = SystemKeyStore();
+  final store = SystemKeyStore();
   runApp(JamaatApp(session: Session(store: store, client: http.Client()), store: store, defaultServer: defaultServer));
 }

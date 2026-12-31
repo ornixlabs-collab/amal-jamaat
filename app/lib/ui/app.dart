@@ -25,6 +25,7 @@ class JamaatApp extends StatefulWidget {
 class _JamaatAppState extends State<JamaatApp> {
   Locale _locale = const Locale('bn');
   bool? _signedIn;
+  bool _noKeychain = false;
 
   @override
   void initState() {
@@ -33,10 +34,14 @@ class _JamaatAppState extends State<JamaatApp> {
   }
 
   Future<void> _start() async {
-    final lang = await widget.store.read(JamaatApp.localeKey);
-    bool signedIn;
+    String? lang;
+    var signedIn = false;
+    var noKeychain = false;
     try {
+      lang = await widget.store.read(JamaatApp.localeKey);
       signedIn = await widget.session.load();
+    } on KeyStoreUnavailable {
+      noKeychain = true;
     } catch (_) {
       signedIn = false;
     }
@@ -44,6 +49,7 @@ class _JamaatAppState extends State<JamaatApp> {
       setState(() {
         _locale = Locale(lang == 'en' ? 'en' : 'bn');
         _signedIn = signedIn;
+        _noKeychain = noKeychain;
       });
     }
   }
@@ -72,14 +78,51 @@ class _JamaatAppState extends State<JamaatApp> {
       darkTheme: buildTheme(Palette.dark, Brightness.dark),
       home: signedIn == null
           ? const Scaffold(body: SizedBox.shrink())
+          : _noKeychain
+          ? const _NoKeychain()
           : signedIn
-              ? Shell(session: widget.session, onSignOut: _signOut, onToggleLocale: _toggleLocale)
-              : SignInScreen(
-                  session: widget.session,
-                  defaultServer: widget.defaultServer,
-                  onSignedIn: () => setState(() => _signedIn = true),
-                  onToggleLocale: _toggleLocale,
-                ),
+          ? Shell(session: widget.session, onSignOut: _signOut, onToggleLocale: _toggleLocale)
+          : SignInScreen(
+              session: widget.session,
+              defaultServer: widget.defaultServer,
+              onSignedIn: () => setState(() => _signedIn = true),
+              onToggleLocale: _toggleLocale,
+            ),
+    );
+  }
+}
+
+class _NoKeychain extends StatelessWidget {
+  const _NoKeychain();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final p = Palette.of(context);
+    return Scaffold(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.key_off_outlined, size: 40, color: p.accent),
+              const SizedBox(height: 14),
+              Text(
+                t.noKeychainTitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.text),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t.noKeychainBody,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: p.muted, height: 1.5),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

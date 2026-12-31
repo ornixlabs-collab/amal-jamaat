@@ -19,39 +19,53 @@ class AuditPage extends StatelessWidget {
     final t = AppLocalizations.of(context);
     final p = Palette.of(context);
     final f = Fmt(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PageHeader(title: t.navAudit, subtitle: t.auditBody),
-      Expanded(
-        child: Loader<(List<LogEntry>, List<RoleHolder>)>(
-          load: () async => (await panel.roleLog(), await panel.roleHolders()),
-          builder: (context, data, _) {
-            final (log, people) = data;
-            if (log.isEmpty) {
-              return Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: EmptyNote(t.noLog));
-            }
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(28, 4, 28, 24),
-              child: PanelCard(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-                child: Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: log.length,
-                    separatorBuilder: (_, _) => Divider(color: p.line),
-                    itemBuilder: (context, i) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        SizedBox(width: 170, child: Text(f.dayTime(log[i].at), style: TextStyle(fontSize: 13, color: p.muted))),
-                        Expanded(child: Text(auditLine(context, log[i], people), style: TextStyle(fontSize: 14.5, color: p.text))),
-                      ]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageHeader(title: t.navAudit, subtitle: t.auditBody),
+        Expanded(
+          child: Loader<(List<LogEntry>, List<RoleHolder>)>(
+            load: () async => (await panel.roleLog(), await panel.roleHolders()),
+            builder: (context, data, _) {
+              final (log, people) = data;
+              if (log.isEmpty) {
+                return Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: EmptyNote(t.noLog));
+              }
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(28, 4, 28, 24),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: PanelCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                    child: Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: log.length,
+                        separatorBuilder: (_, _) => Divider(color: p.line),
+                        itemBuilder: (context, i) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 170,
+                                child: Text(f.dayTime(log[i].at), style: TextStyle(fontSize: 13, color: p.muted)),
+                              ),
+                              Expanded(
+                                child: Text(auditLine(context, log[i], people), style: TextStyle(fontSize: 14.5, color: p.text)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }
