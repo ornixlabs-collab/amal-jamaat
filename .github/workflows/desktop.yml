@@ -55,7 +55,7 @@ jobs:
           - os: windows-latest
             target: windows
             out: build/windows/x64/runner/Release
-          - os: macos-latest
+          - os: macos-15-intel
             target: macos
             out: build/macos/Build/Products/Release
     runs-on: ${{ matrix.os }}
