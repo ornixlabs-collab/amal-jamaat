@@ -232,3 +232,14 @@ func TestStaffSeeEveryGroupAndTheirRolesOverHTTP(t *testing.T) {
 		t.Errorf("ali roles = %v", roles)
 	}
 }
+
+func TestStaffListPlatformRoleHoldersOverHTTP(t *testing.T) {
+	s := newPGServer(t)
+	karim, ali := s.owner(), s.user()
+
+	holders := s.ok("GET", "/v1/platform-roles", karim, nil)["holders"].([]any)
+	if len(holders) != 1 || holders[0].(map[string]any)["role"] != "owner" || holders[0].(map[string]any)["account_id"] != karim.id {
+		t.Errorf("holders = %+v", holders)
+	}
+	s.fails("GET", "/v1/platform-roles", ali, nil, http.StatusForbidden, "forbidden")
+}

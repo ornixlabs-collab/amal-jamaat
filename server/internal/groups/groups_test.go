@@ -517,3 +517,21 @@ func TestStaffListEveryGroupAndTheirRoles(t *testing.T) {
 		t.Errorf("ali roles = %v", roles)
 	}
 }
+
+func TestStaffListWhoHoldsPlatformRoles(t *testing.T) {
+	f := setup(t)
+	f.owner("karim")
+	f.account("sara")
+	f.account("ali")
+	noErr(t, f.svc.GrantPlatformRole(f.ctx, "karim", "sara", Deputy))
+	masjid := check(f.svc.CreateGroup(f.ctx, "karim", "Masjid", ""))(t)
+	noErr(t, f.svc.AddMember(f.ctx, "karim", masjid.ID, "sara", "Sara", Admin))
+
+	holders := check(f.svc.PlatformRoleHolders(f.ctx, "sara"))(t)
+	if len(holders) != 2 || holders[0].AccountID != "karim" || holders[0].Role != Owner || holders[0].DisplayName != "" ||
+		holders[1].AccountID != "sara" || holders[1].Role != Deputy || holders[1].DisplayName != "Sara" || holders[1].GivenBy != "karim" {
+		t.Errorf("holders = %+v", holders)
+	}
+	_, err := f.svc.PlatformRoleHolders(f.ctx, "ali")
+	wantErr(t, err, ErrForbidden)
+}

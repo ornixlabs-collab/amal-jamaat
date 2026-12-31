@@ -31,6 +31,7 @@ func (h *handlers) groupRoutes(r chi.Router) {
 	r.Post("/invites/redeem", h.redeemInvite)
 	r.Put("/platform-roles/{account}/{role}", h.grantRole)
 	r.Delete("/platform-roles/{account}/{role}", h.revokeRole)
+	r.Get("/platform-roles", h.platformRoles)
 	r.Get("/role-log", h.roleLog)
 	r.Get("/settings", h.getSettings)
 	r.Put("/settings", h.putSettings)
@@ -302,4 +303,20 @@ func (h *handlers) createNotice(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) deleteNotice(w http.ResponseWriter, r *http.Request) {
 	done(w, h.groups.DeleteNotice(r.Context(), accountFrom(r), chi.URLParam(r, "id")))
+}
+
+func (h *handlers) platformRoles(w http.ResponseWriter, r *http.Request) {
+	holders, err := h.groups.PlatformRoleHolders(r.Context(), accountFrom(r))
+	if err != nil {
+		writeGroupError(w, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(holders))
+	for _, x := range holders {
+		out = append(out, map[string]any{
+			"account_id": x.AccountID, "role": string(x.Role), "display_name": x.DisplayName,
+			"given_by": x.GivenBy, "given_at": x.GivenAt.UTC().Format(time.RFC3339),
+		})
+	}
+	writeData(w, map[string]any{"holders": out})
 }
