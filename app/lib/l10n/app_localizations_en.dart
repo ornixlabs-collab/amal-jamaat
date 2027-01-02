@@ -102,7 +102,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navPeople => 'People and roles';
 
   @override
-  String get navEcosystem => 'Ecosystem';
+  String get navEcosystem => 'Platform settings';
 
   @override
   String get navAudit => 'Safety and audit';

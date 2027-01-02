@@ -90,8 +90,8 @@ void main() {
       );
       await shot(tester, '1-overview-$suffix');
       final labels = dark
-          ? ['জামাতের গাছ', 'রিপোর্ট', 'মানুষ ও দায়িত্ব', 'ইকোসিস্টেম', 'নিরাপত্তা ও হিসাব']
-          : ['Group tree', 'Reports', 'People and roles', 'Ecosystem', 'Safety and audit'];
+          ? ['জামাত কাঠামো', 'প্রতিবেদন', 'ভূমিকা ও অনুমতি', 'প্ল্যাটফর্ম সেটিংস', 'নিরাপত্তা ও নিরীক্ষা']
+          : ['Group tree', 'Reports', 'People and roles', 'Platform settings', 'Safety and audit'];
       for (var i = 0; i < labels.length; i++) {
         await tester.tap(find.text(labels[i]).first);
         await tester.pumpAndSettle();

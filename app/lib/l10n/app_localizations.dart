@@ -272,7 +272,7 @@ abstract class AppLocalizations {
   /// No description provided for @navEcosystem.
   ///
   /// In en, this message translates to:
-  /// **'Ecosystem'**
+  /// **'Platform settings'**
   String get navEcosystem;
 
   /// No description provided for @navAudit.

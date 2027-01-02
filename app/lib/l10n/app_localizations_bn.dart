@@ -13,14 +13,14 @@ class AppLocalizationsBn extends AppLocalizations {
   String get appName => 'আমল মুহাসাবাহ';
 
   @override
-  String get panelName => 'কন্ট্রোল প্যানেল';
+  String get panelName => 'নিয়ন্ত্রণ প্যানেল';
 
   @override
-  String get signInTitle => 'এই কম্পিউটারে আপনার অ্যাকাউন্ট আনুন';
+  String get signInTitle => 'এই কম্পিউটারে আপনার অ্যাকাউন্টে প্রবেশ করুন';
 
   @override
   String get signInBody =>
-      'যোগ দেওয়ার সময় লিখে রাখা ১২টি শব্দ লিখুন, ফাঁকা জায়গা দিয়ে। শব্দগুলো এই কম্পিউটারের কি-চেইনে থাকে, কোথাও পাঠানো হয় না।';
+      'অ্যাকাউন্ট খোলার সময় সংরক্ষিত ১২টি শব্দ ফাঁকা স্থান দিয়ে লিখুন। শব্দগুলো এই কম্পিউটারের কি-চেইনে সুরক্ষিত থাকে এবং কোথাও পাঠানো হয় না।';
 
   @override
   String get serverAddress => 'সার্ভারের ঠিকানা';
@@ -29,52 +29,57 @@ class AppLocalizationsBn extends AppLocalizations {
   String get serverHint => 'https://jamaat.example.org';
 
   @override
-  String get words => '১২টি শব্দ';
+  String get words => '১২টি পুনরুদ্ধার শব্দ';
 
   @override
   String get signIn => 'প্রবেশ করুন';
 
   @override
   String get linkLater =>
-      'ফোন দিয়ে QR কোড স্ক্যান করে যুক্ত করার সুবিধা পরের সংস্করণে আসবে।';
+      'ফোনের মাধ্যমে QR কোড স্ক্যান করে সংযুক্ত করার সুবিধা পরবর্তী সংস্করণে যুক্ত হবে।';
 
   @override
   String get errCount => 'ঠিক ১২টি শব্দ লিখুন।';
 
   @override
   String errWord(String word) {
-    return '\"$word\" শব্দটি তালিকায় নেই। বানান দেখে নিন।';
+    return '\"$word\" শব্দটি তালিকায় নেই। অনুগ্রহ করে বানান যাচাই করুন।';
   }
 
   @override
-  String get errChecksum => 'শব্দগুলো মিলছে না। প্রতিটি শব্দ আবার দেখে নিন।';
+  String get errChecksum =>
+      'শব্দগুলো মিলছে না। অনুগ্রহ করে প্রতিটি শব্দ পুনরায় যাচাই করুন।';
 
   @override
-  String get errAddress => 'সার্ভারের https ঠিকানা দিন।';
+  String get errAddress => 'সার্ভারের সঠিক https ঠিকানা লিখুন।';
 
   @override
-  String get errNoAccount => 'এই সার্ভারে এই শব্দের কোনো অ্যাকাউন্ট নেই।';
+  String get errNoAccount =>
+      'এই সার্ভারে এই শব্দগুলোর কোনো অ্যাকাউন্ট পাওয়া যায়নি।';
 
   @override
-  String get errOffline => 'ইন্টারনেট সংযোগ নেই। সংযোগ পেলে আবার চেষ্টা করুন।';
+  String get errOffline =>
+      'ইন্টারনেট সংযোগ নেই। সংযোগ পুনঃস্থাপিত হলে আবার চেষ্টা করুন।';
 
   @override
-  String get errForbidden => 'এর অনুমতি আপনার নেই।';
+  String get errForbidden => 'এই কাজের অনুমতি আপনার নেই।';
 
   @override
-  String get errLastOwner => 'প্ল্যাটফর্মে অন্তত একজন মালিক থাকতেই হবে।';
+  String get errLastOwner => 'প্ল্যাটফর্মে অন্তত একজন পরিচালক থাকা আবশ্যক।';
 
   @override
-  String get errNotFound => 'পাওয়া যায়নি। হয়তো সরিয়ে ফেলা হয়েছে।';
+  String get errNotFound => 'পাওয়া যায়নি। সম্ভবত এটি সরিয়ে ফেলা হয়েছে।';
 
   @override
-  String get errInvalid => 'কোনো ঘর খালি বা খুব লম্বা।';
+  String get errInvalid =>
+      'কোনো তথ্য অনুপস্থিত অথবা নির্ধারিত সীমার চেয়ে দীর্ঘ।';
 
   @override
-  String get errRateLimited => 'একটু পরে আবার চেষ্টা করুন।';
+  String get errRateLimited =>
+      'অনেকবার চেষ্টা করা হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।';
 
   @override
-  String get errOther => 'কিছু একটা ঠিকমতো হয়নি। একটু পরে আবার চেষ্টা করুন।';
+  String get errOther => 'একটি সমস্যা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
 
   @override
   String get retry => 'আবার চেষ্টা করুন';
@@ -92,42 +97,43 @@ class AppLocalizationsBn extends AppLocalizations {
   String get navOverview => 'সারসংক্ষেপ';
 
   @override
-  String get navTree => 'জামাতের গাছ';
+  String get navTree => 'জামাত কাঠামো';
 
   @override
-  String get navReports => 'রিপোর্ট';
+  String get navReports => 'প্রতিবেদন';
 
   @override
-  String get navPeople => 'মানুষ ও দায়িত্ব';
+  String get navPeople => 'ভূমিকা ও অনুমতি';
 
   @override
-  String get navEcosystem => 'ইকোসিস্টেম';
+  String get navEcosystem => 'প্ল্যাটফর্ম সেটিংস';
 
   @override
-  String get navAudit => 'নিরাপত্তা ও হিসাব';
+  String get navAudit => 'নিরাপত্তা ও নিরীক্ষা';
 
   @override
-  String get signOut => 'এই কম্পিউটার থেকে বের হোন';
+  String get signOut => 'এই কম্পিউটার থেকে সাইন আউট করুন';
 
   @override
   String get signOutBody =>
-      'এই কম্পিউটার থেকে শব্দগুলো মুছে যাবে। অ্যাকাউন্ট ও জামাত থেকে যাবে; ১২টি শব্দ দিয়ে আবার প্রবেশ করা যাবে।';
+      'এই কম্পিউটার থেকে আপনার শব্দগুলো মুছে ফেলা হবে। অ্যাকাউন্ট ও জামাত অপরিবর্তিত থাকবে; ১২টি শব্দ দিয়ে পুনরায় প্রবেশ করা যাবে।';
 
   @override
-  String get roleOwner => 'মালিক';
+  String get roleOwner => 'পরিচালক';
 
   @override
-  String get roleDeputy => 'সহকারী';
+  String get roleDeputy => 'সহকারী পরিচালক';
 
   @override
   String get roleMember => 'সদস্য';
 
   @override
-  String get notStaffTitle => 'কন্ট্রোল প্যানেল মালিক ও সহকারীদের জন্য';
+  String get notStaffTitle =>
+      'নিয়ন্ত্রণ প্যানেল শুধু পরিচালক ও সহকারী পরিচালকদের জন্য';
 
   @override
   String get notStaffBody =>
-      'এই সার্ভারে আপনার অ্যাকাউন্টের এর কোনোটিই নেই। নিজের জামাতের জন্য ফোনের অ্যাপ ব্যবহার করুন।';
+      'এই সার্ভারে আপনার অ্যাকাউন্টের কোনো প্রশাসনিক ভূমিকা নেই। নিজের জামাতের জন্য ফোনের অ্যাপ ব্যবহার করুন।';
 
   @override
   String get statGroups => 'জামাত';
@@ -136,38 +142,38 @@ class AppLocalizationsBn extends AppLocalizations {
   String get statMembers => 'সদস্যপদ';
 
   @override
-  String get statPaused => 'বন্ধ';
+  String get statPaused => 'স্থগিত';
 
   @override
-  String get statStaff => 'মালিক ও সহকারী';
+  String get statStaff => 'পরিচালক ও সহকারী';
 
   @override
-  String get overviewWeek => 'গত ৭ দিন, পুরো প্ল্যাটফর্ম';
+  String get overviewWeek => 'গত ৭ দিন, সমগ্র প্ল্যাটফর্ম';
 
   @override
-  String get overviewTopGroups => 'এই সপ্তাহে মূল জামাতগুলো';
+  String get overviewTopGroups => 'এ সপ্তাহে প্রধান জামাতসমূহ';
 
   @override
-  String get noActivity => 'এখনো গোনার মতো আমল নেই';
+  String get noActivity => 'এখনো গণনাযোগ্য কোনো আমল নেই';
 
   @override
   String get recentChanges => 'সাম্প্রতিক পরিবর্তন';
 
   @override
   String get noGroups =>
-      'এখনো কোনো জামাত নেই। প্রথমটি খুলে মানুষকে আমন্ত্রণ শুরু করুন।';
+      'এখনো কোনো জামাত নেই। প্রথম জামাত তৈরি করে সদস্যদের আমন্ত্রণ জানান।';
 
   @override
   String get newGroup => 'নতুন জামাত';
 
   @override
-  String get subGroup => 'ভেতরে ছোট দল';
+  String get subGroup => 'নতুন উপ-জামাত';
 
   @override
   String get groupName => 'জামাতের নাম';
 
   @override
-  String get create => 'খুলুন';
+  String get create => 'তৈরি করুন';
 
   @override
   String get nameNeeded => 'একটি নাম লিখুন।';
@@ -181,29 +187,29 @@ class AppLocalizationsBn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$countString জন',
+      other: '$countString জন সদস্য',
       zero: 'কোনো সদস্য নেই',
     );
     return '$_temp0';
   }
 
   @override
-  String get paused => 'বন্ধ';
+  String get paused => 'স্থগিত';
 
   @override
-  String get pause => 'বন্ধ রাখুন';
+  String get pause => 'স্থগিত করুন';
 
   @override
-  String get resume => 'চালু করুন';
+  String get resume => 'পুনরায় চালু করুন';
 
   @override
   String get invite => 'আমন্ত্রণ কোড';
 
   @override
-  String get inviteUses => 'কতজন যোগ দিতে পারবেন';
+  String get inviteUses => 'সর্বোচ্চ সদস্য';
 
   @override
-  String get inviteDays => 'কত দিন চলবে';
+  String get inviteDays => 'মেয়াদ (দিন)';
 
   @override
   String get inviteMake => 'কোড তৈরি করুন';
@@ -215,7 +221,7 @@ class AppLocalizationsBn extends AppLocalizations {
     );
     final String usesString = usesNumberFormat.format(uses);
 
-    return '$usesString জন পর্যন্ত, $day পর্যন্ত চলবে';
+    return 'সর্বোচ্চ $usesString জন, $day পর্যন্ত বৈধ';
   }
 
   @override
@@ -234,13 +240,13 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get disbandBody =>
-      'জামাত, এর ভেতরের দল, আমলের তালিকা ও আমন্ত্রণ মুছে যাবে। সদস্যদের নিজের আমল তাদের ফোনে থাকবে। এটি আর ফেরানো যাবে না।';
+      'জামাত, এর সব উপ-জামাত, আমলের তালিকা ও আমন্ত্রণ স্থায়ীভাবে মুছে যাবে। সদস্যদের ব্যক্তিগত আমল তাদের ফোনে সংরক্ষিত থাকবে। এই কাজ আর ফেরানো যাবে না।';
 
   @override
-  String get disbandType => 'নিশ্চিত করতে জামাতের নাম লিখুন';
+  String get disbandType => 'নিশ্চিত করতে জামাতের নাম হুবহু লিখুন';
 
   @override
-  String get selectGroup => 'বাঁ দিক থেকে একটি জামাত বেছে নিন।';
+  String get selectGroup => 'বাঁ দিকের তালিকা থেকে একটি জামাত নির্বাচন করুন।';
 
   @override
   String get periodDay => 'আজ';
@@ -252,16 +258,17 @@ class AppLocalizationsBn extends AppLocalizations {
   String get periodMonth => '৩০ দিন';
 
   @override
-  String get wholeGroup => 'পুরো জামাত';
+  String get wholeGroup => 'সমগ্র জামাত';
 
   @override
-  String get subGroups => 'ছোট দলগুলো';
+  String get subGroups => 'উপ-জামাতসমূহ';
 
   @override
-  String get members => 'সদস্যরা';
+  String get members => 'সদস্যবৃন্দ';
 
   @override
-  String get orderHint => 'কম যিনি পেরেছেন তিনি আগে, যেন উৎসাহ দেওয়া যায়।';
+  String get orderHint =>
+      'যাঁদের অগ্রগতি কম, তাঁরা আগে দেখানো হয়েছে, যেন উৎসাহ দেওয়া যায়।';
 
   @override
   String get noMembers => 'এই জামাতে এখনো কোনো সদস্য নেই।';
@@ -277,17 +284,17 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get scoresOnly =>
-      'শুধু হিসাবের সংখ্যা। কারো একদিনের হিসাব ফোন থেকে খোলা হয়, এবং তা তিনি দেখতে পান।';
+      'শুধু সংখ্যাভিত্তিক ফলাফল। কোনো সদস্যের দৈনিক বিবরণ ফোন থেকে দেখা যায় এবং তা সংশ্লিষ্ট সদস্যকে জানানো হয়।';
 
   @override
   String get peopleBody =>
-      'মালিকরা সবকিছু চালান। সহকারীরা ইকোসিস্টেমে মালিকদের অনুমতি দেওয়া কাজে সাহায্য করেন।';
+      'পরিচালকগণ সমগ্র প্ল্যাটফর্ম পরিচালনা করেন। সহকারী পরিচালকগণ প্ল্যাটফর্ম সেটিংসে অনুমোদিত কাজগুলো করতে পারেন।';
 
   @override
   String get you => 'আপনি';
 
   @override
-  String get noName => 'জামাতে নাম নেই';
+  String get noName => 'নাম নির্ধারিত নেই';
 
   @override
   String givenOn(String day) {
@@ -295,37 +302,37 @@ class AppLocalizationsBn extends AppLocalizations {
   }
 
   @override
-  String get giveRole => 'দায়িত্ব দিন';
+  String get giveRole => 'ভূমিকা প্রদান';
 
   @override
   String get accountId => 'অ্যাকাউন্ট কোড';
 
   @override
   String get accountIdHint =>
-      'রিপোর্ট পাতায় মানুষটির সারি থেকে কোডটি কপি করুন।';
+      'প্রতিবেদন পাতায় সংশ্লিষ্ট সদস্যের সারি থেকে কোডটি কপি করুন।';
 
   @override
-  String get give => 'দিন';
+  String get give => 'প্রদান করুন';
 
   @override
-  String get removeRole => 'সরিয়ে দিন';
+  String get removeRole => 'অপসারণ';
 
   @override
   String removeRoleTitle(String name, String role) {
-    return '$name-কে $role পদ থেকে সরাবেন?';
+    return '$name-কে $role পদ থেকে অপসারণ করবেন?';
   }
 
   @override
-  String get ownersOnly => 'শুধু মালিকরা দায়িত্ব দেন বা সরান।';
+  String get ownersOnly => 'শুধু পরিচালকগণ ভূমিকা প্রদান বা অপসারণ করতে পারেন।';
 
   @override
-  String get joining => 'নতুনরা কীভাবে যোগ দেবেন';
+  String get joining => 'নতুন সদস্যদের যোগদান';
 
   @override
-  String get signupInvite => 'শুধু আমন্ত্রণে';
+  String get signupInvite => 'শুধু আমন্ত্রণের মাধ্যমে';
 
   @override
-  String get signupPublic => 'সবার জন্য খোলা';
+  String get signupPublic => 'সবার জন্য উন্মুক্ত';
 
   @override
   String get signupInviteHint =>
@@ -333,34 +340,34 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get signupPublicHint =>
-      'যে কেউ অ্যাকাউন্ট খুলতে পারবেন, তবে আমন্ত্রণ ছাড়া কোনো জামাতে ঢুকতে পারবেন না।';
+      'যে কেউ অ্যাকাউন্ট খুলতে পারবেন, তবে আমন্ত্রণ ছাড়া কোনো জামাতে যোগ দিতে পারবেন না।';
 
   @override
-  String get creators => 'নতুন মূল জামাত কারা খুলবেন';
+  String get creators => 'নতুন প্রধান জামাত তৈরির অনুমতি';
 
   @override
-  String get creatorsOwners => 'শুধু মালিকরা';
+  String get creatorsOwners => 'শুধু পরিচালকগণ';
 
   @override
-  String get creatorsStaff => 'মালিক ও সহকারীরা';
+  String get creatorsStaff => 'পরিচালক ও সহকারী পরিচালকগণ';
 
   @override
-  String get deputies => 'সহকারীরা যা পারবেন';
+  String get deputies => 'সহকারী পরিচালকদের অনুমতি';
 
   @override
-  String get deputyEveryday => 'সেটিংস ও ঘোষণা';
+  String get deputyEveryday => 'সেটিংস ও বিজ্ঞপ্তি';
 
   @override
-  String get deputyGroups => 'জামাত খোলা, সরানো ও বন্ধ করা';
+  String get deputyGroups => 'জামাত তৈরি, স্থানান্তর ও স্থগিত করা';
 
   @override
-  String get deputyAdmins => 'অ্যাডমিন বানানো';
+  String get deputyAdmins => 'অ্যাডমিন নিয়োগ';
 
   @override
-  String get keepReports => 'দিনের হিসাব কতদিন রাখা হবে';
+  String get keepReports => 'দৈনিক প্রতিবেদন সংরক্ষণের মেয়াদ';
 
   @override
-  String get keepForever => 'সবসময়';
+  String get keepForever => 'স্থায়ীভাবে';
 
   @override
   String keepDays(int count) {
@@ -373,13 +380,13 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get keepHint =>
-      'এর চেয়ে পুরোনো হিসাব ও দেখার তালিকা প্রতি ঘণ্টায় মুছে যায়।';
+      'এর চেয়ে পুরোনো আমলের তথ্য ও দেখার রেকর্ড প্রতি ঘণ্টায় মুছে ফেলা হয়।';
 
   @override
-  String get notices => 'ঘোষণা';
+  String get notices => 'বিজ্ঞপ্তি';
 
   @override
-  String get newNotice => 'নতুন ঘোষণা';
+  String get newNotice => 'নতুন বিজ্ঞপ্তি';
 
   @override
   String get noticeTitle => 'শিরোনাম';
@@ -388,13 +395,14 @@ class AppLocalizationsBn extends AppLocalizations {
   String get noticeBody => 'বিস্তারিত (ঐচ্ছিক)';
 
   @override
-  String get noticeHint => 'ঘোষণাটি সবার জামাত ট্যাবে ৭ দিন থাকবে।';
+  String get noticeHint =>
+      'বিজ্ঞপ্তিটি সকল সদস্যের জামাত ট্যাবে ৭ দিন প্রদর্শিত হবে।';
 
   @override
-  String get post => 'ঘোষণা দিন';
+  String get post => 'প্রকাশ করুন';
 
   @override
-  String get noNotices => 'এখন কোনো ঘোষণা নেই।';
+  String get noNotices => 'বর্তমানে কোনো বিজ্ঞপ্তি নেই।';
 
   @override
   String noticeUntil(String day) {
@@ -403,45 +411,45 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get auditBody =>
-      'প্রতিটি দায়িত্ব ও সেটিংসের পরিবর্তন, নতুনগুলো আগে। অ্যাকাউন্ট কোড দিয়ে দেখানো হয়: নাম শুধু জামাতের ভেতরেই থাকে।';
+      'ভূমিকা ও সেটিংসের প্রতিটি পরিবর্তনের রেকর্ড, সাম্প্রতিকগুলো আগে। গোপনীয়তার জন্য অ্যাকাউন্ট কোড দিয়ে দেখানো হয়; নাম শুধু জামাতের ভেতরে সংরক্ষিত থাকে।';
 
   @override
-  String get noLog => 'এখনো কোনো পরিবর্তন নেই।';
+  String get noLog => 'এখনো কোনো পরিবর্তন হয়নি।';
 
   @override
-  String get actionBootstrap => 'প্রথম মালিক হয়েছেন';
+  String get actionBootstrap => 'প্রথম পরিচালক হিসেবে নিযুক্ত হয়েছেন';
 
   @override
   String actionGrant(String role, String target) {
-    return '$target-কে $role পদ দিয়েছেন';
+    return '$target-কে $role হিসেবে নিযুক্ত করেছেন';
   }
 
   @override
   String actionRevoke(String role, String target) {
-    return '$target-কে $role পদ থেকে সরিয়েছেন';
+    return '$target-কে $role পদ থেকে অপসারণ করেছেন';
   }
 
   @override
   String actionSettings(String detail) {
-    return 'সেটিংস বদলেছেন: $detail';
+    return 'সেটিংস পরিবর্তন করেছেন: $detail';
   }
 
   @override
   String get system => 'সার্ভার';
 
   @override
-  String get deleted => 'মুছে যাওয়া অ্যাকাউন্ট';
+  String get deleted => 'মুছে ফেলা অ্যাকাউন্ট';
 
   @override
   String get language => 'English';
 
   @override
-  String get refresh => 'আবার আনুন';
+  String get refresh => 'হালনাগাদ করুন';
 
   @override
   String get noKeychainTitle => 'কোনো কি-চেইন পাওয়া যায়নি';
 
   @override
   String get noKeychainBody =>
-      'আমল মুহাসাবাহ আপনার ১২টি শব্দ সিস্টেমের কি-চেইনে রাখে, কিন্তু কোনোটি চালু নেই। লিনাক্সে GNOME Keyring বা KWallet ইনস্টল করে চালু করুন, তারপর অ্যাপটি আবার খুলুন।';
+      'আমল মুহাসাবাহ আপনার ১২টি শব্দ সিস্টেমের কি-চেইনে সংরক্ষণ করে, কিন্তু কোনো কি-চেইন চালু নেই। লিনাক্সে GNOME Keyring অথবা KWallet ইনস্টল ও চালু করে অ্যাপটি পুনরায় খুলুন।';
 }

@@ -13,7 +13,10 @@ class Fmt {
 
   String num(int n) => NumberFormat.decimalPattern(_locale).format(n);
   String day(DateTime d) => DateFormat.yMMMd(_locale).format(d.toLocal());
-  String dayTime(DateTime d) => DateFormat.yMMMd(_locale).add_jm().format(d.toLocal());
+
+  /// Bangla uses the 24-hour clock, so no English AM/PM sits among Bengali digits.
+  String dayTime(DateTime d) =>
+      (_locale.startsWith('bn') ? DateFormat.yMMMd(_locale).add_Hm() : DateFormat.yMMMd(_locale).add_jm()).format(d.toLocal());
   String percent(int? p) => p == null ? '–' : '${num(p)}%';
 }
 
